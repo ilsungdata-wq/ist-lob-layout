@@ -122,3 +122,5 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 .erp-period-inspector span,.erp-period-inspector small{font-size:11px;color:#637d96;margin-bottom:6px}
 .erp-period-inspector span{margin:6px 0 0}
 @media(max-width:768px){.erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}.erp-period-inspector>div:first-child{grid-column:1/-1}}
+
+#stErpModelTimeline .erp-price-track button{color:#fff!important;font-weight:600!important}

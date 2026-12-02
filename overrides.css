@@ -785,8 +785,9 @@ body.readonly #saveState{font-size:0!important}
 
 /* Viewer: expose ONLY the two Process Map/Equipment Excel controls in tab 4. */
 body.viewer-mode #jigView .tab-file-actions{display:flex!important;align-items:center;flex-wrap:wrap;gap:8px}
-body.viewer-mode #jigView .tab-file-actions>:not(#jigXlsxTemplateBtn):not(#jigXlsxImportBtn){display:none!important}
-body.viewer-mode #jigView #jigXlsxTemplateBtn,body.viewer-mode #jigView #jigXlsxImportBtn{display:inline-flex!important;align-items:center;justify-content:center}
+body.viewer-mode #jigView .tab-file-actions>:not(#jigXlsxTemplateBtn):not(#processMapOriginalDownloadBtn){display:none!important}
+body.viewer-mode #jigView #jigXlsxTemplateBtn,body.viewer-mode #jigView #processMapOriginalDownloadBtn{display:inline-flex!important;align-items:center;justify-content:center}
+#jigView #jigXlsxImportBtn[hidden],#jigView #wiSpecImportBtn[hidden]{display:none!important}
 
 /* Prevent legacy Layout instructions from covering the mobile drawing. */
 body .shape-summary-help,body.viewer-mode .shape-summary-help{display:none!important;visibility:hidden!important}
