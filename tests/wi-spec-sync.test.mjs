@@ -47,20 +47,13 @@ test('preview is exposed only in the equipment tab',()=>{
  assert.match(source,/scheduleSave\(\)/);
 });
 
-test('Viewer can download equipment template and open Process Map without write access',()=>{
+test('Viewer keeps downloads but cannot upload or silently enter editing',()=>{
  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const css=fs.readFileSync(new URL('../overrides.css',import.meta.url),'utf8');
- assert.match(html,/id="jigXlsxTemplateBtn"/);
- assert.match(html,/id="jigXlsxImportBtn"[^>]*>Tải Process Map lên/);
- assert.match(app,/for\(const id of \['jigXlsxTemplateBtn','jigXlsxImportBtn'\]\)if\(\$\(id\)\)\$\(id\)\.hidden=false/);
- assert.match(css,/body\.viewer-mode #jigView \.tab-file-actions\{display:flex!important/);
+ assert.match(html,/id="processMapOriginalDownloadBtn"/);
  assert.match(source,/template\.onclick=downloadEquipmentTemplate/);
- assert.match(source,/processUpload\.onclick=\(\)=>processFile\.click\(\)/);
- assert.match(source,/const button=\$id\('wiSpecApply'\)/);
- assert.match(source,/mayApply\(\)\|\|mayStartEditing\(\)/);
- assert.match(source,/needsEditMode&&!mayStartEditing\(\)/);
- assert.match(source,/return typeof canEditEquipment==='function'&&canEditEquipment\(\)/);
- assert.match(source,/if\(needsEditMode\)\{enterEditMode\('equipment'\)/);
+ assert.match(source,/processUpload\.onclick=\(\)=>\{if\(mayApply\(\)\)processFile\.click\(\)\}/);
+ assert.match(app,/\['jigXlsxImportBtn','wiSpecImportBtn'\]\)if\(\$\(id\)\)\$\(id\)\.hidden=!canEditEquipment\(\)/);
+ assert.doesNotMatch(source,/enterEditMode\('equipment'\)/);
 });
 
 test('press-force Korean label supports symmetric, fixed and one-sided values without changing meaning',()=>{
@@ -84,13 +77,6 @@ test('unique matched station without Jig proposes source Jig name, duplicate tar
  const duplicate=api.proposals([row,{...row,row:8}],stations);assert.equal(duplicate[0].status,'duplicate');assert.equal(duplicate[1].status,'duplicate');
 });
 
-test('confirmation can start equipment editing only with version edit permission',()=>{
- function allowed(editable,granted){const ctx={document:{readyState:'loading',addEventListener(){}},editableVersion:()=>editable,can:cap=>granted.includes(cap),canEditEquipment:()=>false};ctx.globalThis=ctx;vm.runInNewContext(source,ctx);return ctx.ISTWiSpecSync.mayStartEditing()}
- assert.equal(allowed(true,['equipment.edit']),true);
- assert.equal(allowed(true,['jig.edit']),true);
- assert.equal(allowed(true,[]),false);
- assert.equal(allowed(false,['equipment.edit']),false);
-});
 test('original workbook is private and scoped to the exact Model/Version',()=>{
  const api=parser();assert.equal(api.processMapPrefix({_remote:{modelId:'model-a',versionId:'version-1'}}),'model-a/process-map/version-1/');
  assert.notEqual(api.processMapPrefix({_remote:{modelId:'model-a',versionId:'version-1'}}),api.processMapPrefix({_remote:{modelId:'model-a',versionId:'version-2'}}));
@@ -100,7 +86,7 @@ test('original workbook is private and scoped to the exact Model/Version',()=>{
  assert.match(source,/persistenceBridge\.getAssetUrl/);
 });
 
-test('confirming ready Jig from Viewer enters edit mode and applies once when authorized',async()=>{
+test('ready Jig cannot mutate or save from Viewer even for an authorized admin',async()=>{
  const station={id:'s1',name:'PRESS',jigs:[]},current={name:'S958',version:'Ver 1',processes:[station]};
  const pending={key:'S958::Ver 1',items:[{status:'ready',station,newJig:'PRESS JIG',spec:'Áp lực: 5,5 ± 0,5 kgf/㎠'}]};
  let editing=false,saved=0,snapshots=0,closed=0;
@@ -108,5 +94,7 @@ test('confirming ready Jig from Viewer enters edit mode and applies once when au
  ctx.globalThis=ctx;
  vm.runInNewContext(source.replace('let pending=null;','let pending=globalThis.testPending;').replace('globalThis.ISTWiSpecSync={','globalThis.ISTWiSpecSync={apply,'),ctx);
  await ctx.ISTWiSpecSync.apply();
- assert.equal(editing,true);assert.equal(station.jigs.length,1);assert.equal(station.jigs[0].name,'PRESS JIG');assert.equal(saved,1);assert.equal(snapshots,1);assert.equal(closed,1);
+ assert.equal(editing,false);assert.equal(station.jigs.length,0);assert.equal(saved,0);assert.equal(snapshots,0);assert.equal(closed,0);
+ editing=true;await ctx.ISTWiSpecSync.apply();
+ assert.equal(station.jigs.length,1);assert.equal(station.jigs[0].name,'PRESS JIG');assert.equal(saved,1);assert.equal(snapshots,1);assert.equal(closed,1);
 });

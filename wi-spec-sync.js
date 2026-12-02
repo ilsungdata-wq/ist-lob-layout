@@ -72,7 +72,6 @@ function proposals(rows,stations){
 }
 function enc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let pending=null;
-function mayStartEditing(){return typeof editableVersion==='function'&&editableVersion()&&typeof can==='function'&&(can('equipment.edit')||can('jig.edit'))}
 function mayApply(){
  return typeof canEditEquipment==='function'&&canEditEquipment();
 }
@@ -116,14 +115,16 @@ function renderPreview(){
 }
 function updateApply(){
  const button=$id('wiSpecApply');
- button.disabled=!((mayApply()||mayStartEditing())&&pending.items.some(p=>p.status==='ready'));
- button.title=!(mayApply()||mayStartEditing())?'Bạn chưa có quyền sửa Thiết bị & Jig trên Version này.':button.disabled?'Chọn công đoạn và Jig hoặc nhập tên Jig mới.':!mayApply()?'Xác nhận để chuyển sang chế độ Sửa Thiết bị & Jig và cập nhật.':'';
+ button.disabled=!(mayApply()&&pending.items.some(p=>p.status==='ready'));
+ button.title=!mayApply()?'Chọn Chỉnh sửa → Thiết bị & Jig để nhập dữ liệu.':button.disabled?'Chọn công đoạn và Jig hoặc nhập tên Jig mới.':'';
 
 }
 async function chooseExcel(file){
  if(!file)return;
+ if(!mayApply()){alert('Chọn Chỉnh sửa → Thiết bị & Jig trước khi tải Process Map lên.');return}
  try{
   await globalThis.ISTAssets?.excel();
+  if(!mayApply())return;
   const current=model(),key=(current._remote?.versionId||current.name+'::'+current.version);
   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
   const extracted=extract(workbook);
@@ -137,8 +138,7 @@ async function apply(){
  if(!pending)return;
  const current=model(),key=current._remote?.versionId||current.name+'::'+current.version;
  if(key!==pending.key){alert('Model/Version đã thay đổi. Hãy tải lại W.I.');return}
- const needsEditMode=!mayApply();
- if(needsEditMode&&!mayStartEditing()){alert('Bạn chưa có quyền sửa Thiết bị & Jig trên Version này. Hãy nhờ Admin cấp quyền equipment.edit hoặc jig.edit.');return}
+ if(!mayApply()){alert('Chọn Chỉnh sửa → Thiết bị & Jig trước khi cập nhật.');return}
  const ready=pending.items.filter(p=>p.status==='ready'&&p.station&&(p.jig||p.newJig?.trim()));
  if(!ready.length)return;
  const targets=new Map();
@@ -151,8 +151,8 @@ async function apply(){
  const count=ready.filter(p=>p.jig?.spec!==p.spec).length;
  if(!count){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
  if(!confirm(`Cập nhật thông số áp lực cho ${count} Jig trên ${current.name} · ${current.version}? Thông số cũ của những Jig này sẽ được thay thế.`))return;
- if(needsEditMode){enterEditMode('equipment');if(!mayApply())throw Error('Không chuyển được sang chế độ sửa Thiết bị & Jig.');}
  if(pending.file)await saveProcessMapOriginal(current,pending.file);
+ if(!mayApply())return;
  snapshot();
  for(const p of ready){
   if(p.jig)p.jig.spec=p.spec;
@@ -207,14 +207,14 @@ async function downloadEquipmentTemplate(){
 function init(){
  const btn=$id('wiSpecImportBtn'),file=$id('wiSpecFile'),dlg=$id('wiSpecPreviewDialog');
  if(!btn||!file||!dlg)return;
- btn.onclick=()=>file.click();
+ btn.onclick=()=>{if(mayApply())file.click()};
  file.onchange=()=>{const f=file.files?.[0];file.value='';chooseExcel(f)};
  const template=$id('jigXlsxTemplateBtn'),processUpload=$id('jigXlsxImportBtn'),processFile=$id('jigXlsxFile');
  if(template)template.onclick=downloadEquipmentTemplate;
  const originalButton=$id('processMapOriginalDownloadBtn');
  if(originalButton)originalButton.onclick=async()=>{originalButton.disabled=true;try{await downloadProcessMapOriginal()}catch(error){alert(error.message)}finally{originalButton.disabled=false}};
  if(processUpload&&processFile){
-  processUpload.onclick=()=>processFile.click();
+  processUpload.onclick=()=>{if(mayApply())processFile.click()};
   processFile.onchange=()=>{const f=processFile.files?.[0];processFile.value='';chooseExcel(f)};
  }
  $id('wiSpecCancel').onclick=()=>dlg.close();
@@ -222,9 +222,11 @@ function init(){
  const sync=()=>{
   const allowed=typeof canEditEquipment==='function'&&canEditEquipment();
   btn.hidden=!allowed;
+  if(processUpload)processUpload.hidden=!allowed;
+  if(dlg.open&&!allowed){dlg.close();pending=null;}
  };
  sync();new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-globalThis.ISTWiSpecSync={extract,pressure,scoreMatch,proposals,mayStartEditing,processMapPrefix};
+globalThis.ISTWiSpecSync={extract,pressure,scoreMatch,proposals,processMapPrefix};
 })();
