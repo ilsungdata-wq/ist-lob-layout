@@ -90,7 +90,7 @@ test('S/T supports Block, R/D history, model export, and viewer password',()=>{
  assert.match(script,/typeForModel/);
  assert.match(script,/get_st_model_history/);
  assert.match(script,/import_st_erp_history/);
- assert.match(script,/XLSX\.writeFile/);
+ assert.match(script,/await writeStWorkbook/);
  assert.match(script,/Tong hop Model/);
  assert.match(script,/Chi tiet Parent Code/);
  assert.match(script,/Danh sách code/);
