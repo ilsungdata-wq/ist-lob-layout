@@ -85,3 +85,35 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
   return [{model_name:model,start_date:start,end_date:to,segments,details:[...full.values()].sort((a,b)=>a.parent_code.localeCompare(b.parent_code)||a.start_date.localeCompare(b.start_date)),currentPrice:last.price,priceUnknown:last.uncertain,phase:last.phase,representativeCode,codeCount:byCode.size,...total}];
  });
 }
+
+// Mass stages follow actual code price changes; quantities are exact ERP Plan days.
+// Cumulative Plan starts at the Model's first mass date, even with a later date filter.
+export function buildModelMassStages(periods,daily,{from='',to}={}){
+ if(!to)return [];
+ const source=applyMassRules(periods),models=[...new Set(source.map(name))].sort();
+ return models.flatMap(model=>{
+  const rows=source.filter(p=>name(p)===model),mass=rows.filter(p=>Number(p.net_price)>1000&&p.start_date<=to);
+  if(!mass.length)return [];
+  const massStart=mass.map(p=>p.start_date).sort()[0],bounds=new Set([massStart,iso(stamp(to)+DAY)]);
+  for(const p of mass){
+   const others=mass.filter(q=>q.parent_code!==p.parent_code&&q.start_date<p.start_date&&q.end_date>=p.start_date);
+   if(p.start_date>massStart&&(p.old_price!=null&&Number(p.old_price)!==Number(p.net_price)||p.mixed||!others.some(q=>Number(q.net_price)===Number(p.net_price))))bounds.add(p.start_date);
+  }
+  const dates=[...bounds].sort(),stages=dates.slice(0,-1).map((start,i)=>({model_name:model,mass_start_date:massStart,start_date:start,end_date:iso(stamp(dates[i+1])-DAY),qty:0,value:0,gap:0,up:0,down:0,unknownQty:0,cumulativeQty:0,prices:[],details:[]}));
+  let cumulative=0,cumulativeGap=0,cumulativeUnknown=0;
+  for(const s of stages){
+   const active=mass.filter(p=>p.start_date<=s.end_date&&p.end_date>=s.start_date);s.prices=[...new Set(active.map(p=>Number(p.net_price)))].sort((a,b)=>a-b);
+   for(const d of daily){if(Number(d.net_price)<=1000||d.rd_date<s.start_date||d.rd_date>s.end_date||!rows.some(p=>p.parent_code===d.parent_code))continue;
+    const qty=Number(d.plan_qty),price=Number(d.net_price),p=mass.find(p=>p.parent_code===d.parent_code&&Number(p.net_price)===price&&p.start_date<=d.rd_date&&p.end_date>=d.rd_date);
+    s.qty+=qty;s.value+=price*qty;if(!p||!known(p)){s.unknownQty+=qty;continue}const gap=p.old_price==null?0:(price-Number(p.old_price))*qty;s.gap+=gap;s.up+=Math.max(0,gap);s.down+=Math.min(0,gap);
+   }
+   cumulative+=s.qty;cumulativeGap+=s.gap;cumulativeUnknown+=s.unknownQty;s.cumulativeQty=cumulative;s.cumulativeGap=cumulativeGap;s.cumulativeUnknownQty=cumulativeUnknown;
+  }
+  return stages.filter(s=>!from||s.end_date>=from).map(s=>{
+   if(!from||from<=s.start_date)return s;
+   // Clip only the visible stage values. The cumulative columns remain mass-to-date.
+   const clipped=buildModelTimeline(rows,daily,{from,to:s.end_date})[0];const ds=daily.filter(d=>d.rd_date>=from&&d.rd_date<=s.end_date&&Number(d.net_price)>1000&&rows.some(p=>p.parent_code===d.parent_code));
+   return{...s,start_date:from,qty:ds.reduce((n,d)=>n+Number(d.plan_qty),0),value:ds.reduce((n,d)=>n+Number(d.net_price)*Number(d.plan_qty),0),gap:clipped?.gap||0,up:clipped?.up||0,down:clipped?.down||0,unknownQty:clipped?.unknownQty||0};
+  });
+ });
+}

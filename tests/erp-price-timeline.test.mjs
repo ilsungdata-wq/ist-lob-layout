@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const moduleSource=fs.readFileSync(new URL('../services/st-model-timeline.js',import.meta.url),'utf8');
-const {buildModelTimeline,applyMassRules,chooseRepresentativeCode}=await import('data:text/javascript;base64,'+Buffer.from(moduleSource).toString('base64'));
+const {buildModelTimeline,applyMassRules,chooseRepresentativeCode,buildModelMassStages}=await import('data:text/javascript;base64,'+Buffer.from(moduleSource).toString('base64'));
 const source=fs.readFileSync(new URL('../st-info.js',import.meta.url),'utf8');
 const p=(code,start,end,price,old=null,model='S956')=>({parent_code:code,model_name:model,start_date:start,end_date:end,net_price:price,old_price:old});
 const d=(code,date,price,qty)=>({parent_code:code,rd_date:date,net_price:price,plan_qty:qty});
@@ -24,7 +24,7 @@ test('price 1000 is retained, while mixed prices stay unknown rather than becomi
 test('Model totals keep increases and decreases separate; one-day latest price stays current',()=>{
  const [m]=buildModelTimeline([p('A','2026-01-01','2026-01-09',2120),p('A','2026-01-10','2026-01-10',2110,2120)],[d('A','2026-01-10',2110,1000)],{to:'2026-01-10'});assert.equal(m.currentPrice,2110);assert.equal(m.up,0);assert.equal(m.down,-10000);assert.equal(m.gap,-10000);assert.equal(m.segments.at(-1).start_date,'2026-01-10');
 });
-function renderer(){const inspector={innerHTML:''},host={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>inspector},detail={innerHTML:'',querySelectorAll:()=>[]};const ctx={buildModelTimeline,filtered:[{product_code:'A',model_name:'S956'}],$:id=>id==='stErpModelTimeline'?host:detail,money:new Intl.NumberFormat('vi-VN'),esc:v=>String(v??''),chartFilters:()=>({from:'',to:'2026-01-10'}),todayIso:()=> '2026-01-10',dateLabel:v=>v};vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('let erpModelTimelineContext='),source.indexOf('\nlet erpHistoryReady='))+source.slice(source.indexOf('function filterErpSelectedModels('),source.indexOf('\nasync function loadErpModelSummary(')),ctx);ctx.rows=rows;ctx.daily=daily;vm.runInContext("renderErpModelTimeline(rows,'all',daily)",ctx);return {ctx,host,detail}}
+function renderer(){const inspector={innerHTML:''},host={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>inspector},detail={innerHTML:'',querySelectorAll:()=>[]};const ctx={buildModelMassStages,buildModelTimeline,filtered:[{product_code:'A',model_name:'S956'}],$:id=>id==='stErpModelTimeline'?host:detail,money:new Intl.NumberFormat('vi-VN'),esc:v=>String(v??''),chartFilters:()=>({from:'',to:'2026-01-10'}),todayIso:()=> '2026-01-10',dateLabel:v=>v};vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('let erpModelTimelineContext='),source.indexOf('\nlet erpHistoryReady='))+source.slice(source.indexOf('function filterErpSelectedModels('),source.indexOf('\nasync function loadErpModelSummary(')),ctx);ctx.rows=rows;ctx.daily=daily;vm.runInContext("renderErpModelTimeline(rows,'all',daily)",ctx);return {ctx,host,detail}}
 test('overview lists Model rows only; Parent Codes live in Detail below',()=>{const {host,detail}=renderer();assert.match(host.innerHTML,/<th>Model<\/th>/);assert.doesNotMatch(host.innerHTML,/scope="row">A|>Parent Code</);assert.match(host.innerHTML,/Giá đại diện hiện tại/);assert.match(host.innerHTML,/>2.110 đ</);assert.match(detail.innerHTML,/<th>Parent Code<\/th>/);assert.match(detail.innerHTML,/>A<\/button>/);assert.match(detail.innerHTML,/>B<\/button>/)});
 test('period mapping uses the filtered catalog without inventing a price',()=>{const {ctx}=renderer();ctx.rows=[{parent_code:'A',model_name:'Chưa đối chiếu Model',net_price:1000},{parent_code:'C',model_name:'S741',net_price:12000}];const result=vm.runInContext('filterErpSelectedModels(rows)',ctx);assert.equal(result.length,1);assert.equal(result[0].model_name,'S956');assert.equal(result[0].net_price,1000)});
 
@@ -33,7 +33,7 @@ test('S947 representative prefers mass suffix A over development A, without aver
 test('mass does not count a return from development as a 1000-to-mass increase',()=>{const ps=[p('A','2026-01-01','2026-01-02',10000),p('A','2026-01-03','2026-01-04',1000,10000),p('A','2026-01-05','2026-01-10',11000,1000)];const mass=applyMassRules(ps);assert.equal(mass.at(-1).old_price,10000);assert.equal(mass.at(-1).mass_base_price,10000)});
 test('compact summary keeps one line per Model and only opens Parent Codes on click',()=>{
  const button={dataset:{summaryModel:'0'}},close={},summary={innerHTML:'',querySelectorAll:()=>[button]},detail={innerHTML:'',hidden:true,querySelector:()=>close,querySelectorAll:()=>[],scrollIntoView(){}};
- const ctx={buildModelTimeline,applyMassRules,$:id=>id==='stErpModelSummary'?summary:detail,chartFilters:()=>({from:'',to:'2026-01-10'}),todayIso:()=> '2026-01-10',esc:v=>String(v??''),dateLabel:v=>v||'—',money:new Intl.NumberFormat('vi-VN'),rows,daily};vm.createContext(ctx);
+ const ctx={buildModelMassStages,buildModelTimeline,applyMassRules,$:id=>id==='stErpModelSummary'?summary:detail,chartFilters:()=>({from:'',to:'2026-01-10'}),todayIso:()=> '2026-01-10',esc:v=>String(v??''),dateLabel:v=>v||'—',money:new Intl.NumberFormat('vi-VN'),rows,daily};vm.createContext(ctx);
  vm.runInContext(source.slice(source.indexOf('function renderErpCompactSummary('),source.indexOf('\nlet erpHistoryReady=')),ctx);vm.runInContext('renderErpCompactSummary(rows,daily)',ctx);
  assert.equal((summary.innerHTML.match(/<tbody>(.*?)<\/tbody>/s)[1].match(/<tr>/g)||[]).length,1);assert.doesNotMatch(summary.innerHTML,/erp-price-pair/);assert.equal(detail.hidden,true);
  button.onclick();assert.equal(detail.hidden,false);assert.match(detail.innerHTML,/Parent Code · S956/);assert.equal((detail.innerHTML.match(/data-overview-code=/g)||[]).length,2);
@@ -72,4 +72,20 @@ test('ERP sync accepts an explicit zero but rejects blank, null, negative and in
 
 test('Plan band totals never drop actual ERP quantities when a period is unresolved',()=>{
  const [m]=buildModelTimeline([p('A','2026-01-01','2026-01-02',11000)],[d('A','2026-01-01',11000,100),d('A','2026-01-02',12000,200),d('A','2026-01-02',0,30),d('A','2026-01-02',1000,40)],{to:'2026-01-02'});assert.equal(m.massQty,300);assert.equal(m.belowThresholdQty,30);assert.equal(m.developmentQty,40);assert.equal(m.qty,370);assert.equal(m.unknownQty,200);
+});
+
+
+test('S958 mass stage excludes development and does not split for new codes at the same price',()=>{
+ const ps=[p('B','2026-11-27','2026-11-27',10),p('B','2026-11-28','2026-12-03',9746),p('C','2026-11-30','2026-12-03',9746),p('A','2026-12-02','2026-12-03',9746)];
+ const ds=[d('B','2026-11-27',10,200),d('B','2026-11-28',9746,8500),d('C','2026-11-30',9746,16500),d('A','2026-12-02',9746,3500)];const stages=buildModelMassStages(ps,ds,{to:'2026-12-03'});
+ assert.equal(stages.length,1);assert.equal(stages[0].start_date,'2026-11-28');assert.equal(stages[0].qty,28500);assert.equal(stages[0].cumulativeQty,28500);assert.equal(stages[0].value,277761000);assert.equal(stages[0].gap,0);assert.deepEqual(stages[0].prices,[9746]);
+});
+test('stage Plan accumulates from mass while each stage keeps its actual prices and GAP',()=>{
+ const ps=[p('A','2026-01-01','2026-01-03',10000),p('A','2026-01-04','2026-01-06',11000),p('A','2026-01-07','2026-01-10',12000)];const ds=[d('A','2026-01-01',10000,100),d('A','2026-01-04',11000,200),d('A','2026-01-07',12000,1000)];const stages=buildModelMassStages(ps,ds,{to:'2026-01-10'});
+ assert.deepEqual(stages.map(s=>s.qty),[100,200,1000]);assert.deepEqual(stages.map(s=>s.cumulativeQty),[100,300,1300]);assert.deepEqual(stages.map(s=>s.gap),[0,200000,1000000]);assert.equal(stages.at(-1).cumulativeGap,1200000);
+ const clipped=buildModelMassStages(ps,ds,{from:'2026-01-05',to:'2026-01-10'});assert.equal(clipped[0].qty,0);assert.equal(clipped[0].cumulativeQty,300);assert.equal(clipped.at(-1).cumulativeQty,1300);
+});
+test('asynchronous code changes create exact stage boundaries and preserve unknown GAP',()=>{
+ const ps=[p('A','2026-01-01','2026-01-03',10000),p('A','2026-01-04','2026-01-10',11000),p('B','2026-01-02','2026-01-06',10000),{...p('B','2026-01-07','2026-01-10',12000),mixed:true}];const ds=[d('A','2026-01-01',10000,100),d('B','2026-01-02',10000,200),d('A','2026-01-04',11000,300),d('B','2026-01-06',10000,400),d('B','2026-01-07',12000,50)];const ss=buildModelMassStages(ps,ds,{to:'2026-01-10'});
+ assert.deepEqual(ss.map(s=>s.start_date),['2026-01-01','2026-01-04','2026-01-07']);assert.deepEqual(ss.map(s=>s.qty),[300,700,50]);assert.equal(ss.at(-1).cumulativeQty,1050);assert.equal(ss.at(-1).unknownQty,50);assert.equal(ss.at(-1).cumulativeGap,300000);
 });

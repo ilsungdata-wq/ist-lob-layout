@@ -190,3 +190,14 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 
 @media(min-width:769px) and (max-width:1200px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .erp-journey-summary b{overflow-wrap:anywhere}
+/* Management view: stage Plan and cumulative Plan remain readable side by side. */
+.erp-mass-stage-report{margin:14px 0 18px;border:1px solid #d9e4ef;border-radius:12px;background:#fff;overflow:hidden;color:#173b66}
+.erp-stage-title{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 18px;background:#f1f6fc;border-bottom:1px solid #d9e4ef}
+.erp-stage-title h3{margin:0;font-size:18px}.erp-stage-title p{margin:5px 0 0;font-size:12px;color:#68819d}.erp-stage-title>div:last-child{text-align:right}.erp-stage-title>div:last-child>b{display:block;font-size:22px}.erp-stage-title small{display:block;font-size:11px;color:#68819d;margin-top:5px}
+.erp-stage-table-wrap{overflow:auto;max-height:430px}.erp-stage-table{width:100%;min-width:1150px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.erp-stage-table th{position:sticky;top:0;background:#173e6b;color:white;padding:12px;text-align:right;white-space:nowrap;z-index:1}.erp-stage-table td{padding:13px 12px;border-bottom:1px solid #e8eef5;text-align:right;white-space:nowrap}.erp-stage-table th:first-child,.erp-stage-table td:first-child,.erp-stage-table th:nth-child(2),.erp-stage-table td:nth-child(2){text-align:left}
+.erp-stage-table td small{display:block;color:#7186a0;margin-top:4px;font-size:10px}.erp-stage-table .stage-plan{font-weight:700;color:#173e6b;font-size:14px}.erp-stage-table .stage-cumulative{background:#edf4ff;font-size:14px;font-weight:700;color:#205caa}.erp-stage-table .is-current td{border-bottom:2px solid #b5ceec}.erp-stage-table .positive{color:#087f5b}.erp-stage-table .negative{color:#be4351}.erp-stage-note{padding:10px 16px;margin:0;font-size:11px;color:#72859c;line-height:1.6}
+.erp-parent-expand{border:1px solid #e1e8f1;border-radius:8px;padding:12px}.erp-parent-expand>summary{cursor:pointer;color:#56728f;font-size:12px;font-weight:600}
+#stErpModelTimeline .erp-period-inspector{grid-template-columns:1.5fr repeat(5,minmax(0,1fr))}
+@media(max-width:1100px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:768px){.erp-stage-title{align-items:flex-start;flex-direction:column;gap:10px}.erp-stage-title>div:last-child{text-align:left}#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}}
