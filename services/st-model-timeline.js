@@ -3,7 +3,7 @@
 const DAY=86400000, stamp=d=>Date.parse(d+'T00:00:00Z'), iso=t=>new Date(t).toISOString().slice(0,10);
 const name=p=>p.model_name||'Chưa đối chiếu Model';
 const known=p=>!p.mixed&&(p.phase==='mass-baseline'?p.mass_base_price!=null:p.phase==='mass'&&!p.mass_previous_unknown&&p.old_price>1000);
-const phaseLabel=p=>p==='development'?'Phát triển':p==='mass-baseline'?'Khởi điểm mass':p==='mass'?'Mass':p==='before-reference'?'Chưa có giá mã A':'Cần đối chiếu';
+const phaseLabel=p=>p==='development'?'Phát triển':p==='mass-baseline'?'Khởi điểm mass':p==='mass'?'Mass':p==='before-reference'?'Chưa có giá đại diện':'Cần đối chiếu';
 export function applyMassRules(periods){
  const groups=new Map();for(const p of periods){if(!groups.has(p.parent_code))groups.set(p.parent_code,[]);groups.get(p.parent_code).push(p)}
  return [...groups.values()].flatMap(rows=>{
@@ -24,8 +24,8 @@ export function applyMassRules(periods){
   });
  });
 }
-export function chooseRepresentativeA(periods,to){
- const codes=[...new Set(periods.filter(p=>p.start_date<=to&&/A$/i.test(p.parent_code)).map(p=>p.parent_code))];
+export function chooseRepresentativeCode(periods,to){
+ const codes=[...new Set(periods.filter(p=>p.start_date<=to).map(p=>p.parent_code))];
  const candidates=codes.map(code=>{const rows=periods.filter(p=>p.parent_code===code&&p.start_date<=to),current=rows.filter(p=>p.end_date>=to);const activeMass=current.length===1&&!current[0].mixed&&Number(current[0].net_price)>1000,hasMass=rows.some(p=>Number(p.net_price)>1000);return{code,rank:activeMass?0:hasMass?1:2,qty:rows.filter(p=>Number(p.net_price)>1000).reduce((n,p)=>n+Number(p.plan_qty||0),0)}});
  candidates.sort((a,b)=>a.rank-b.rank||b.qty-a.qty||a.code.localeCompare(b.code));return candidates[0]?.code||null;
 }
@@ -40,7 +40,7 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
   if(start>to)return [];
   const byCode=new Map();
   for(const p of source){if(!byCode.has(p.parent_code))byCode.set(p.parent_code,[]);byCode.get(p.parent_code).push(p)}
-  const representativeCode=chooseRepresentativeA(source,to),reference=byCode.get(representativeCode)||[];
+  const representativeCode=chooseRepresentativeCode(source,to),reference=byCode.get(representativeCode)||[];
   const bounds=new Set([start,iso(stamp(to)+DAY)]);
   const firstModelMass=source.map(p=>p.mass_start_date).filter(Boolean).sort()[0];if(firstModelMass>start&&firstModelMass<=to)bounds.add(firstModelMass);
   for(const p of reference){if(p.start_date>start&&p.start_date<=to)bounds.add(p.start_date);const after=iso(stamp(p.end_date)+DAY);if(after>start&&after<=to)bounds.add(after)}

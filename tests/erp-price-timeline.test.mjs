@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const moduleSource=fs.readFileSync(new URL('../services/st-model-timeline.js',import.meta.url),'utf8');
-const {buildModelTimeline,applyMassRules,chooseRepresentativeA}=await import('data:text/javascript;base64,'+Buffer.from(moduleSource).toString('base64'));
+const {buildModelTimeline,applyMassRules,chooseRepresentativeCode}=await import('data:text/javascript;base64,'+Buffer.from(moduleSource).toString('base64'));
 const source=fs.readFileSync(new URL('../st-info.js',import.meta.url),'utf8');
 const p=(code,start,end,price,old=null,model='S956')=>({parent_code:code,model_name:model,start_date:start,end_date:end,net_price:price,old_price:old});
 const d=(code,date,price,qty)=>({parent_code:code,rd_date:date,net_price:price,plan_qty:qty});
@@ -44,3 +44,5 @@ test('mass financial averages exclude development price when Model has mass code
 test('Excel records development separately and resets mass price baseline',()=>{
  const ctx={applyMassRules,rows:[{...p('A','2026-01-01','2026-01-03',1000),plan_qty:200},{...p('A','2026-01-04','2026-01-06',10000,1000),plan_qty:300},{...p('A','2026-01-07','2026-01-10',11000,10000),plan_qty:100}]};vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function erpPeriodExportRows('),source.indexOf('\nfunction appendErpPeriodSheet(')),ctx);const data=vm.runInContext('erpPeriodExportRows(rows)',ctx);assert.equal(data[0]['GAP sau thay đổi (VND)'],null);assert.equal(data[1]['GAP sau thay đổi (VND)'],0);assert.equal(data[1]['Giá gốc (VND/EA)'],10000);assert.equal(data[2]['GAP sau thay đổi (VND)'],100000);assert.equal(data[2]['GAP gốc lũy kế (VND)'],100000);
 });
+
+test('representative has no suffix requirement and may be B, C or another mass code',()=>{const ps=[{...p('GH96-TESTA','2026-01-01','2026-01-10',1000),plan_qty:500000},{...p('GH96-TESTB','2026-01-02','2026-01-10',7000),plan_qty:100},{...p('GH96-TESTC','2026-01-02','2026-01-10',7100),plan_qty:300}];const [m]=buildModelTimeline(ps,[d('GH96-TESTB','2026-01-03',7000,100),d('GH96-TESTC','2026-01-03',7100,300)],{to:'2026-01-10'});assert.equal(m.representativeCode,'GH96-TESTC');assert.equal(m.currentPrice,7100);assert.equal(m.massQty,400);assert.equal(m.gap,0)});
