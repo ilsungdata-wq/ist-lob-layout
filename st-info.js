@@ -8,7 +8,7 @@ const readErpCoverage=()=>erpReads.read('coverage',()=>supabaseRequest('/rest/v1
 const readErpLatestDay=()=>erpReads.read('latest-day',()=>supabaseRequest('/rest/v1/st_erp_days?select=rd_date&order=rd_date.desc&limit=1'));
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:0}),decimal=new Intl.NumberFormat('vi-VN',{minimumFractionDigits:3,maximumFractionDigits:3});
-const PAGE_SIZE=40,CACHE_KEY='ist-st-catalog-v2',CACHE_MS=15*60*1000,VIEW_KEY='ist-st-view-unlocked-v1';
+const PAGE_SIZE=40,CACHE_KEY='ist-st-catalog-erp-model-v3',CACHE_MS=15*60*1000,VIEW_KEY='ist-st-view-unlocked-v1';
 let catalog=[],filtered=[],selectedCode='',page=1,loaded=false,loading=false,vocRows=[],sheetSyncRows=[],bomPriceEntries=[],modelHistory=[],modelMetricRows=[],modelMetricsLoading=false,modelReportMetricRows=[],modelReportMetricsLoading=false,stDefaultModels=[],stDefaultsLoaded=false,reportSelectedModels=new Set(),homeDashboardKey='';const historyCache=new Map(),modelHistoryCache=new Map();
 const dateLabel=v=>{if(!v)return'—';const d=new Date(v);return Number.isNaN(d)?esc(v):d.toLocaleDateString('vi-VN')};
 const dateTimeLabel=v=>{if(!v)return'—';const d=new Date(v);return Number.isNaN(d)?esc(v):new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'}).format(d)};const modelKey=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');

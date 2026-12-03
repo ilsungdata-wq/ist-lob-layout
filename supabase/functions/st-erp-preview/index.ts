@@ -30,8 +30,8 @@ Deno.serve(async request => {
     }
 
     const signal = AbortSignal.timeout(45000);
-    const read = async <T>(path: string, params?: URLSearchParams): Promise<T> => {
-      const url = new URL("/api/resource/Sales%20Order" + path, "https://next.il-sungtech.com");
+    const readResource = async <T>(doctype: string, path: string, params?: URLSearchParams): Promise<T> => {
+      const url = new URL("/api/resource/" + encodeURIComponent(doctype) + path, "https://next.il-sungtech.com");
       if (params) url.search = params.toString();
       const reply = await fetch(url, { headers: { Authorization: `token ${key}:${secret}` }, redirect: "error", signal });
       if (!reply.ok) throw new Error("erp_http_" + reply.status);
@@ -39,6 +39,8 @@ Deno.serve(async request => {
       if (!payload.data) throw new Error("erp_invalid_response");
       return payload.data;
     };
+
+    const read = <T>(path: string, params?: URLSearchParams) => readResource<T>("Sales Order", path, params);
 
     const orders: {name: string}[] = [];
     for (let offset = 0; offset <= 500; offset += 100) {
@@ -82,6 +84,25 @@ Deno.serve(async request => {
       if (skipped > 0) return json({ error: "erp_rows_require_review", skipped_lines: skipped }, 422);
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceKey) return json({ error: "database_credentials_missing" }, 503);
+      // Match Sales Order List: Model = FG Item.item_group; type = its parent Item Group.
+      // Resolve the master data independently of legacy S/T or BOM imports.
+      const codes = [...new Set([...groups.values()].map(g => g.parent_code))];
+      if (codes.length) {
+        const items = await readResource<{name: string; item_group: string}[]>("Item", "", new URLSearchParams({
+          fields: JSON.stringify(["name", "item_group"]), filters: JSON.stringify([["name", "in", codes]]), limit_page_length: "1000",
+        }));
+        const names = [...new Set(items.map(i => i.item_group).filter(Boolean))];
+        const itemGroups = names.length ? await readResource<{name: string; parent_item_group: string}[]>("Item Group", "", new URLSearchParams({
+          fields: JSON.stringify(["name", "parent_item_group"]), filters: JSON.stringify([["name", "in", names]]), limit_page_length: "1000",
+        })) : [];
+        const parents = new Map(itemGroups.map(g => [g.name, g.parent_item_group]));
+        const models = items.filter(i => i.item_group && parents.has(i.item_group)).map(i => ({parent_code: i.name, model_name: i.item_group, model_type: parents.get(i.item_group)}));
+        if (models.length !== codes.length) return json({ error: "erp_model_mapping_incomplete" }, 422);
+        const mapped = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/st_erp_upsert_models", {
+          method: "POST", headers: { ...headers, apikey: serviceKey, Authorization: "Bearer " + serviceKey }, body: JSON.stringify({p_models: models}), signal: AbortSignal.timeout(10000),
+        });
+        if (!mapped.ok) return json({ error: "erp_model_mapping_write_failed" }, 502);
+      }
       const stored = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/st_erp_replace_day", {
         method: "POST",
         headers: { ...headers, apikey: serviceKey, Authorization: "Bearer " + serviceKey },
