@@ -53,10 +53,10 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
    if(!s)continue;
    const p=byCode.get(d.parent_code).find(p=>p.start_date<=d.rd_date&&p.end_date>=d.rd_date&&Number(p.net_price)===Number(d.net_price));
    const qty=Number(d.plan_qty),price=Number(d.net_price);s.qty+=qty;s.value+=price*qty;
-   if(!p){s.unknownQty+=qty;s.unknownCount++;continue}
-   if(p.phase==='mass'||p.phase==='mass-baseline')s.massQty+=qty;
+   if(price<1000)s.belowThresholdQty+=qty;else if(price===1000)s.developmentQty+=qty;else s.massQty+=qty;
+   if(!p){if(price>1000){s.unknownQty+=qty;s.unknownCount++}continue}
    const certain=known(p),gap=certain?(p.old_price==null?0:(price-Number(p.old_price))*qty):null;
-   if(p.phase==='below-threshold'){s.belowThresholdQty+=qty}else if(p.phase==='development'){s.developmentQty+=qty}else if(gap==null){s.unknownQty+=qty;s.unknownCount++}else{s.gap+=gap;s.up+=Math.max(0,gap);s.down+=Math.min(0,gap)}
+   if(price<=1000){}else if(gap==null){s.unknownQty+=qty;s.unknownCount++}else{s.gap+=gap;s.up+=Math.max(0,gap);s.down+=Math.min(0,gap)}
    const map=buckets.get(s),key=p.parent_code+'|'+p.start_date+'|'+p.net_price;
    let row=map.get(key);
    if(!row){row={...p,model_name:model,source_start_date:p.start_date,start_date:p.start_date>start?p.start_date:start,end_date:p.end_date<to?p.end_date:to,plan_qty:0,plan_days:0,gap_value:certain?0:null,_dates:new Set()};map.set(key,row)}

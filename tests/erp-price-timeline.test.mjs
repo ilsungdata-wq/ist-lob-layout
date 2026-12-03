@@ -69,3 +69,7 @@ test('ERP sync accepts an explicit zero but rejects blank, null, negative and in
  const parse=raw=>vm.runInNewContext(extraction+'net_price',{order:{custom_gmes_raw_net_price:raw}});
  assert.equal(parse(0),0);assert.equal(parse('0'),0);assert.equal(parse(500),500);for(const raw of [null,undefined,'','   ','bad'])assert.equal(Number.isFinite(parse(raw)),false);assert.match(edge,/net_price < 0/);assert.equal(parse(-1)<0,true);
 });
+
+test('Plan band totals never drop actual ERP quantities when a period is unresolved',()=>{
+ const [m]=buildModelTimeline([p('A','2026-01-01','2026-01-02',11000)],[d('A','2026-01-01',11000,100),d('A','2026-01-02',12000,200),d('A','2026-01-02',0,30),d('A','2026-01-02',1000,40)],{to:'2026-01-02'});assert.equal(m.massQty,300);assert.equal(m.belowThresholdQty,30);assert.equal(m.developmentQty,40);assert.equal(m.qty,370);assert.equal(m.unknownQty,200);
+});
