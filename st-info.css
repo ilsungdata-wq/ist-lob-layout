@@ -201,3 +201,12 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 #stErpModelTimeline .erp-period-inspector{grid-template-columns:1.5fr repeat(5,minmax(0,1fr))}
 @media(max-width:1100px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:768px){.erp-stage-title{align-items:flex-start;flex-direction:column;gap:10px}.erp-stage-title>div:last-child{text-align:left}#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Native modal keeps the overview in place and traps keyboard focus. */
+dialog.erp-model-dialog{width:min(1540px,96vw);max-width:96vw;max-height:92dvh;padding:0;border:0;border-radius:14px;background:#fff;color:#173b66;box-shadow:0 24px 80px #102c3855;overflow:auto}
+dialog.erp-model-dialog::backdrop{background:#0b203c99;backdrop-filter:blur(2px)}
+.erp-model-dialog-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 24px;background:#163e6e;color:white;border-bottom:1px solid #dce5ef}
+.erp-model-dialog-head small{font-size:10px;color:#b9cde5;letter-spacing:1px}.erp-model-dialog-head h2{margin:5px 0 0;color:white!important;font-size:23px}
+.erp-model-dialog-close{flex:0 0 40px;width:40px;height:40px;border:1px solid #ffffff60;border-radius:8px;background:#ffffff15;color:white!important;font-size:29px;line-height:1;cursor:pointer}.erp-model-dialog-close:hover{background:#ffffff30}.erp-model-dialog-close:focus-visible{outline:2px solid white;outline-offset:3px}
+.erp-model-dialog-body{padding:4px 22px 22px}.erp-model-dialog-body .erp-overview-code-detail{margin:0;border:0;padding-top:0}.erp-clickable-model-row{cursor:pointer}
+@media(max-width:768px){dialog.erp-model-dialog{width:98vw;max-width:98vw;max-height:96dvh;border-radius:10px}.erp-model-dialog-head{padding:14px}.erp-model-dialog-body{padding:0 10px 14px}.erp-model-dialog-head h2{font-size:20px}}
