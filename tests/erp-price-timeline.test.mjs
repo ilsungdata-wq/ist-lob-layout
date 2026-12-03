@@ -46,3 +46,26 @@ test('Excel records development separately and resets mass price baseline',()=>{
 });
 
 test('representative has no suffix requirement and may be B, C or another mass code',()=>{const ps=[{...p('GH96-TESTA','2026-01-01','2026-01-10',1000),plan_qty:500000},{...p('GH96-TESTB','2026-01-02','2026-01-10',7000),plan_qty:100},{...p('GH96-TESTC','2026-01-02','2026-01-10',7100),plan_qty:300}];const [m]=buildModelTimeline(ps,[d('GH96-TESTB','2026-01-03',7000,100),d('GH96-TESTC','2026-01-03',7100,300)],{to:'2026-01-10'});assert.equal(m.representativeCode,'GH96-TESTC');assert.equal(m.currentPrice,7100);assert.equal(m.massQty,400);assert.equal(m.gap,0)});
+
+
+test('all three price bands retain exact Plan and only mass changes generate GAP',()=>{
+ const ps=[p('A','2026-01-01','2026-01-01',0),p('A','2026-01-02','2026-01-02',500),p('A','2026-01-03','2026-01-03',1000),p('A','2026-01-04','2026-01-04',10000),p('A','2026-01-05','2026-01-05',11000),p('A','2026-01-06','2026-01-06',10500)];
+ const ds=ps.map((r,i)=>d('A',r.start_date,r.net_price,(i+1)*100));
+ const [m]=buildModelTimeline(ps,ds,{to:'2026-01-06'});
+ assert.equal(m.belowThresholdQty,300);assert.equal(m.developmentQty,300);assert.equal(m.massQty,1500);assert.equal(m.qty,2100);assert.equal(m.qty,m.belowThresholdQty+m.developmentQty+m.massQty);assert.equal(m.unknownQty,0);
+ assert.equal(m.up,500000);assert.equal(m.down,-300000);assert.equal(m.gap,200000);assert.equal(m.value,16200000);
+ assert.equal(m.segments[0].currentPrice,0);assert.equal(m.segments[0].phase,'below-threshold');assert.equal(m.details[0].gap_value,null);assert.equal(m.details[3].gap_value,0);
+ const [clipped]=buildModelTimeline(ps,ds,{from:'2026-01-05',to:'2026-01-06'});assert.equal(clipped.massQty,1100);assert.equal(clipped.gap,200000);assert.equal(clipped.belowThresholdQty,0);
+});
+test('a Model can show a known early price before its eventual representative starts',()=>{
+ const ps=[{...p('B','2026-01-01','2026-01-10',1000),plan_qty:10},{...p('C','2026-01-04','2026-01-10',7000),plan_qty:1000}];const [m]=buildModelTimeline(ps,[d('B','2026-01-01',1000,10),d('C','2026-01-04',7000,1000)],{to:'2026-01-10'});assert.equal(m.representativeCode,'C');assert.equal(m.segments[0].currentPrice,1000);assert.equal(m.segments[0].priceUnknown,false);
+});
+test('Excel exports each price band without assigning pre-mass Plan to mass GAP',()=>{
+ const ctx={applyMassRules,rows:[{...p('A','2026-01-01','2026-01-01',0),plan_qty:100},{...p('A','2026-01-02','2026-01-02',1000),plan_qty:200},{...p('A','2026-01-03','2026-01-03',11000),plan_qty:300}]};vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function erpPeriodExportRows('),source.indexOf('\nfunction appendErpPeriodSheet(')),ctx);const data=vm.runInContext('erpPeriodExportRows(rows)',ctx);
+ assert.equal(data[0]['Plan giá <1000 (EA)'],100);assert.equal(data[0]['GAP so giá gốc (VND)'],null);assert.equal(data[0]['GAP sau thay đổi (VND)'],null);assert.equal(data[1]['Plan giá =1000 (EA)'],200);assert.equal(data[2]['Plan giá >1000 (EA)'],300);assert.equal(data[2]['GAP sau thay đổi (VND)'],0);
+});
+test('ERP sync accepts an explicit zero but rejects blank, null, negative and invalid prices',()=>{
+ const edge=fs.readFileSync(new URL('../supabase/functions/st-erp-preview/index.ts',import.meta.url),'utf8');const extraction=edge.match(/const rawPrice = order.custom_gmes_raw_net_price;[\s\S]*?const net_price = [^;]+;/)[0];
+ const parse=raw=>vm.runInNewContext(extraction+'net_price',{order:{custom_gmes_raw_net_price:raw}});
+ assert.equal(parse(0),0);assert.equal(parse('0'),0);assert.equal(parse(500),500);for(const raw of [null,undefined,'','   ','bad'])assert.equal(Number.isFinite(parse(raw)),false);assert.match(edge,/net_price < 0/);assert.equal(parse(-1)<0,true);
+});

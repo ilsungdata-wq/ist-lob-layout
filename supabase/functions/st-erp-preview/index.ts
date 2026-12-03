@@ -62,9 +62,10 @@ Deno.serve(async request => {
       for (const order of batch) {
         for (const item of order.items) {
           const parent_code = String(item.fg_item ?? "").trim().toUpperCase();
-          const net_price = Number(order.custom_gmes_raw_net_price);
+          const rawPrice = order.custom_gmes_raw_net_price;
+          const net_price = rawPrice == null || String(rawPrice).trim() === "" ? NaN : Number(rawPrice);
           const plan = Number(item.fg_item_qty);
-          if (!/^GH96-[A-Z0-9]+$/.test(parent_code) || !Number.isFinite(net_price) || net_price <= 0 ||
+          if (!/^GH96-[A-Z0-9]+$/.test(parent_code) || !Number.isFinite(net_price) || net_price < 0 ||
               !Number.isFinite(plan) || plan <= 0) {
             skipped++;
             continue;

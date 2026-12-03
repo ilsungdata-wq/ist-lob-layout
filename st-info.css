@@ -141,7 +141,7 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 #stErpModelTimeline .erp-price-track button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.35}
 #stErpModelTimeline .erp-price-track button b{font-size:13px;color:white!important}
 #stErpModelTimeline .erp-price-track button small{font-size:10px;color:white!important;margin:2px 0 0;white-space:nowrap}
-#stErpModelTimeline .erp-period-inspector{grid-template-columns:1.4fr repeat(5,minmax(0,1fr))}
+#stErpModelTimeline .erp-period-inspector{grid-template-columns:1.4fr repeat(7,minmax(0,1fr))}
 @media(max-width:768px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .erp-compact-summary-table{overflow:auto;max-height:650px}
 .erp-compact-summary-table table{width:100%;border-collapse:collapse;white-space:nowrap}
@@ -187,3 +187,6 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 #stErpModelSummary .erp-summary-footnote{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#8190a5;margin:10px 0 0;line-height:1.6}
 #stErpModelSummary .erp-summary-detail-period{font-size:12px;color:#6e829d;margin:6px 0 0}
 @media(max-width:768px){#stErpModelSummary .erp-summary-heading{align-items:flex-start;flex-direction:column;gap:6px}#stErpModelSummary .erp-compact-summary-table{max-height:520px}#stErpModelSummary .erp-summary-footnote{gap:3px}}
+
+@media(min-width:769px) and (max-width:1200px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.erp-journey-summary b{overflow-wrap:anywhere}

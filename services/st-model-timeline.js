@@ -3,7 +3,7 @@
 const DAY=86400000, stamp=d=>Date.parse(d+'T00:00:00Z'), iso=t=>new Date(t).toISOString().slice(0,10);
 const name=p=>p.model_name||'Chưa đối chiếu Model';
 const known=p=>!p.mixed&&(p.phase==='mass-baseline'?p.mass_base_price!=null:p.phase==='mass'&&!p.mass_previous_unknown&&p.old_price>1000);
-const phaseLabel=p=>p==='development'?'Phát triển':p==='mass-baseline'?'Khởi điểm mass':p==='mass'?'Mass':p==='before-reference'?'Chưa có giá đại diện':'Cần đối chiếu';
+const phaseLabel=p=>p==='below-threshold'?'Giá <1.000 đ':p==='development'?'Giá =1.000 đ · Phát triển':p==='mass-baseline'?'Khởi điểm mass':p==='mass'?'Mass':p==='before-reference'?'Chưa có giá đại diện':'Cần đối chiếu';
 export function applyMassRules(periods){
  const groups=new Map();for(const p of periods){if(!groups.has(p.parent_code))groups.set(p.parent_code,[]);groups.get(p.parent_code).push(p)}
  return [...groups.values()].flatMap(rows=>{
@@ -14,7 +14,7 @@ export function applyMassRules(periods){
   let previous=null,previousUnknown=false;
   return ordered.map(p=>{
    const price=Number(p.net_price),development=price===1000,baseline=price>1000&&p.start_date===first?.start_date;
-   const phase=development?'development':price>1000?(baseline?'mass-baseline':'mass'):'review';
+   const phase=Number.isFinite(price)&&price>=0&&price<1000?'below-threshold':development?'development':price>1000?(baseline?'mass-baseline':'mass'):'review';
    const certain=price>1000&&!p.mixed&&(baseline?base!=null:previous!=null&&!previousUnknown);
    const old=price>1000?(baseline?null:previous):null;
    const gap=certain?(baseline?0:(price-old)*Number(p.plan_qty||0)):null;
@@ -42,9 +42,11 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
   for(const p of source){if(!byCode.has(p.parent_code))byCode.set(p.parent_code,[]);byCode.get(p.parent_code).push(p)}
   const representativeCode=chooseRepresentativeCode(source,to),reference=byCode.get(representativeCode)||[];
   const bounds=new Set([start,iso(stamp(to)+DAY)]);
+  const firstDevelopment=source.filter(p=>p.phase==='development').map(p=>p.start_date).sort()[0];if(firstDevelopment>start&&firstDevelopment<=to)bounds.add(firstDevelopment);
   const firstModelMass=source.map(p=>p.mass_start_date).filter(Boolean).sort()[0];if(firstModelMass>start&&firstModelMass<=to)bounds.add(firstModelMass);
+  for(const p of source.filter(p=>p.start_date<(reference[0]?.start_date||start))){if(p.start_date>start&&p.start_date<=to)bounds.add(p.start_date);const after=iso(stamp(p.end_date)+DAY);if(after>start&&after<=to)bounds.add(after)}
   for(const p of reference){if(p.start_date>start&&p.start_date<=to)bounds.add(p.start_date);const after=iso(stamp(p.end_date)+DAY);if(after>start&&after<=to)bounds.add(after)}
-  const dates=[...bounds].sort(),segments=dates.slice(0,-1).map((date,i)=>({model_name:model,start_date:date,end_date:iso(stamp(dates[i+1])-DAY),qty:0,value:0,up:0,down:0,gap:0,unknownQty:0,unknownCount:0,developmentQty:0,massQty:0,details:[]}));
+  const dates=[...bounds].sort(),segments=dates.slice(0,-1).map((date,i)=>({model_name:model,start_date:date,end_date:iso(stamp(dates[i+1])-DAY),qty:0,value:0,up:0,down:0,gap:0,unknownQty:0,unknownCount:0,belowThresholdQty:0,developmentQty:0,massQty:0,details:[]}));
   const buckets=new Map(segments.map(s=>[s,new Map()]));
   for(const d of daily){if(d.rd_date<start||d.rd_date>to||!byCode.has(d.parent_code))continue;
    const s=segments.find(s=>s.start_date<=d.rd_date&&s.end_date>=d.rd_date);
@@ -54,7 +56,7 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
    if(!p){s.unknownQty+=qty;s.unknownCount++;continue}
    if(p.phase==='mass'||p.phase==='mass-baseline')s.massQty+=qty;
    const certain=known(p),gap=certain?(p.old_price==null?0:(price-Number(p.old_price))*qty):null;
-   if(p.phase==='development'){s.developmentQty+=qty}else if(gap==null){s.unknownQty+=qty;s.unknownCount++}else{s.gap+=gap;s.up+=Math.max(0,gap);s.down+=Math.min(0,gap)}
+   if(p.phase==='below-threshold'){s.belowThresholdQty+=qty}else if(p.phase==='development'){s.developmentQty+=qty}else if(gap==null){s.unknownQty+=qty;s.unknownCount++}else{s.gap+=gap;s.up+=Math.max(0,gap);s.down+=Math.min(0,gap)}
    const map=buckets.get(s),key=p.parent_code+'|'+p.start_date+'|'+p.net_price;
    let row=map.get(key);
    if(!row){row={...p,model_name:model,source_start_date:p.start_date,start_date:p.start_date>start?p.start_date:start,end_date:p.end_date<to?p.end_date:to,plan_qty:0,plan_days:0,gap_value:certain?0:null,_dates:new Set()};map.set(key,row)}
@@ -64,6 +66,8 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
    const active=reference.filter(p=>p.start_date<=date&&p.end_date>=date);
    if(active.length===1&&!active[0].mixed)return{price:Number(active[0].net_price),count:1,uncertain:false,phase:active[0].phase};
    const before=source.filter(p=>p.start_date<=date&&p.end_date>=date);
+   if(!active.length&&before.length){const fallbackCode=chooseRepresentativeCode(before,date),fallback=before.filter(p=>p.parent_code===fallbackCode);if(fallback.length===1&&!fallback[0].mixed)return{price:Number(fallback[0].net_price),count:1,uncertain:false,phase:fallback[0].phase}}
+   if(!active.length&&before.length&&before.every(p=>p.phase==='below-threshold'))return{price:new Set(before.map(p=>Number(p.net_price))).size===1?Number(before[0].net_price):null,count:0,uncertain:false,phase:'below-threshold'};
    if(!active.length&&before.length&&before.every(p=>p.phase==='development'))return{price:1000,count:0,uncertain:false,phase:'development'};
    return{price:null,count:0,uncertain:true,phase:!active.length?'before-reference':'review'};
   };
@@ -77,7 +81,7 @@ export function buildModelTimeline(periods,daily,{from='',to}={}){
   const full=new Map();for(const s of segments)for(const p of s.details){const key=p.parent_code+'|'+p.source_start_date+'|'+p.net_price;const old=full.get(key);if(!old)full.set(key,{...p});else{if(p.start_date<old.start_date)old.start_date=p.start_date;if(p.end_date>old.end_date)old.end_date=p.end_date;old.plan_qty+=p.plan_qty;old.plan_days+=p.plan_days;if(old.gap_value!=null&&p.gap_value!=null)old.gap_value+=p.gap_value;else old.gap_value=null}}
   // Preserve zero-Plan periods so their actual price-change dates remain inspectable.
   for(const p of source){if(p.start_date>to||p.end_date<start)continue;const key=p.parent_code+'|'+p.start_date+'|'+p.net_price;if(!full.has(key))full.set(key,{...p,model_name:model,source_start_date:p.start_date,start_date:p.start_date>start?p.start_date:start,end_date:p.end_date<to?p.end_date:to,plan_qty:0,plan_days:0,gap_value:known(p)?0:null})}
-  const last=priceAt(to),total=segments.reduce((a,s)=>{for(const k of ['qty','value','up','down','gap','unknownQty','unknownCount','developmentQty','massQty'])a[k]+=s[k];return a},{qty:0,value:0,up:0,down:0,gap:0,unknownQty:0,unknownCount:0,developmentQty:0,massQty:0});
+  const last=priceAt(to),total=segments.reduce((a,s)=>{for(const k of ['qty','value','up','down','gap','unknownQty','unknownCount','belowThresholdQty','developmentQty','massQty'])a[k]+=s[k];return a},{qty:0,value:0,up:0,down:0,gap:0,unknownQty:0,unknownCount:0,belowThresholdQty:0,developmentQty:0,massQty:0});
   return [{model_name:model,start_date:start,end_date:to,segments,details:[...full.values()].sort((a,b)=>a.parent_code.localeCompare(b.parent_code)||a.start_date.localeCompare(b.start_date)),currentPrice:last.price,priceUnknown:last.uncertain,phase:last.phase,representativeCode,codeCount:byCode.size,...total}];
  });
 }
