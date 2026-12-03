@@ -137,3 +137,15 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 .erp-model-code-table tbody tr:nth-child(even){background:#f7faff}.erp-model-code-table button{background:none;border:0;padding:0;color:#174f95;cursor:pointer;text-decoration:underline;font:inherit}
 .erp-model-code-table .negative{color:#bc3340}.erp-model-code-table .positive{color:#087a48}
 @media(max-width:768px){.erp-model-gap-totals{gap:6px;margin:10px}.erp-model-gap-totals>div{padding:10px 7px}.erp-model-gap-totals b{font-size:16px}.erp-model-gap-totals small{font-size:11px}.erp-model-detail-heading{align-items:flex-start;flex-direction:column}}
+#stErpModelTimeline .erp-price-track{height:44px}
+#stErpModelTimeline .erp-price-track button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.35}
+#stErpModelTimeline .erp-price-track button b{font-size:13px;color:white!important}
+#stErpModelTimeline .erp-price-track button small{font-size:10px;color:white!important;margin:2px 0 0;white-space:nowrap}
+#stErpModelTimeline .erp-period-inspector{grid-template-columns:1.4fr repeat(5,minmax(0,1fr))}
+@media(max-width:768px){#stErpModelTimeline .erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.erp-compact-summary-table{overflow:auto;max-height:650px}
+.erp-compact-summary-table table{width:100%;border-collapse:collapse;white-space:nowrap}
+.erp-compact-summary-table td,.erp-compact-summary-table th{padding:10px 12px;vertical-align:middle;white-space:nowrap}
+.erp-compact-summary-table tbody tr{height:48px}.erp-compact-summary-table .positive{color:#087a48}.erp-compact-summary-table .negative{color:#bc3340}
+.erp-overview-code-detail{margin-top:16px;border-top:1px solid #dbe5f1;padding-top:8px}
+.erp-overview-code-detail[hidden]{display:none!important}
