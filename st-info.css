@@ -149,3 +149,41 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 .erp-compact-summary-table tbody tr{height:48px}.erp-compact-summary-table .positive{color:#087a48}.erp-compact-summary-table .negative{color:#bc3340}
 .erp-overview-code-detail{margin-top:16px;border-top:1px solid #dbe5f1;padding-top:8px}
 .erp-overview-code-detail[hidden]{display:none!important}
+/* Compact management table: money stays visible without the legacy 2300px width. */
+#stErpModelSummary .erp-summary-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:18px 0 12px}
+#stErpModelSummary .erp-summary-heading h3{margin:0;color:#173b66;font-size:18px;font-weight:700!important}
+#stErpModelSummary .erp-summary-heading p{margin:5px 0 0;font-size:12px;color:#71849c}
+#stErpModelSummary .erp-summary-rule{font-size:12px;color:#71849c}
+#stErpModelSummary .erp-compact-summary-table{border:1px solid #dce5ef;border-radius:10px;overflow:auto;max-height:680px;background:white;box-shadow:0 3px 12px #173b6605}
+#stErpModelSummary .erp-compact-summary-table table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:1100px;font-size:13px;font-variant-numeric:tabular-nums}
+#stErpModelSummary .erp-compact-summary-table thead th{position:sticky;top:0;z-index:2;padding:13px 12px;background:#163e6e;color:white;text-align:right;font-size:12px;font-weight:650;white-space:nowrap;border:0}
+#stErpModelSummary .erp-compact-summary-table thead th small{display:block;color:#c6d7ec;margin-top:4px;font-size:10px;font-weight:400}
+#stErpModelSummary .erp-compact-summary-table thead th:first-child{text-align:left;left:0;z-index:3}
+#stErpModelSummary .erp-compact-summary-table tbody tr{height:56px;background:white}
+#stErpModelSummary .erp-compact-summary-table tbody td{padding:11px 12px;border:0;border-bottom:1px solid #edf1f6;text-align:right;white-space:nowrap;vertical-align:middle;font-size:13px;color:#294661;background:inherit}
+#stErpModelSummary .erp-compact-summary-table tbody td:first-child{position:sticky;left:0;z-index:1;text-align:left}
+#stErpModelSummary .erp-compact-summary-table tbody tr:nth-child(even){background:#fafcfe}
+#stErpModelSummary .erp-compact-summary-table tbody tr:hover{background:#eef5ff}
+#stErpModelSummary .erp-compact-summary-table tbody tr:last-child td{border-bottom:0}
+#stErpModelSummary .erp-summary-model-link{border:0;background:transparent;display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:0;min-height:32px;font-size:13px;color:#164b8c!important;font-weight:650!important;cursor:pointer}
+#stErpModelSummary .erp-summary-model-link>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#stErpModelSummary .summary-code-count{font-size:10px;color:#6d84a1;background:#edf2f9;border-radius:4px;min-width:21px;padding:3px 5px;text-align:center}
+#stErpModelSummary .summary-chevron{margin-left:auto;font-size:20px;color:#859bb7}
+#stErpModelSummary .summary-price{display:inline-flex;align-items:center;gap:9px}
+#stErpModelSummary .summary-old-price{color:#8493a8;font-size:12px}
+#stErpModelSummary .summary-price-arrow{color:#b3bfce}
+#stErpModelSummary .summary-price strong{font-size:14px;color:#173b66;font-weight:700}
+#stErpModelSummary .summary-plan{font-weight:600}
+#stErpModelSummary .summary-development{display:block;font-size:10px;color:#8d7240;margin-top:3px}
+#stErpModelSummary .summary-plan-value{font-size:12px!important;color:#566b85!important}
+#stErpModelSummary .summary-positive{color:#078263}
+#stErpModelSummary .summary-negative{color:#ca4b5b}
+#stErpModelSummary .summary-zero{color:#c0cbd8}
+#stErpModelSummary .summary-net{display:inline-block;padding:6px 8px;border-radius:5px;font-size:13px;font-weight:700}
+#stErpModelSummary .summary-net.positive{background:#e8f6ee;color:#087a55}
+#stErpModelSummary .summary-net.negative{background:#fff0f0;color:#bc3e4d}
+#stErpModelSummary .summary-net.neutral{background:#f1f4f8;color:#60728a}
+#stErpModelSummary .summary-apply-date{font-size:12px!important;color:#6a809b!important}
+#stErpModelSummary .erp-summary-footnote{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#8190a5;margin:10px 0 0;line-height:1.6}
+#stErpModelSummary .erp-summary-detail-period{font-size:12px;color:#6e829d;margin:6px 0 0}
+@media(max-width:768px){#stErpModelSummary .erp-summary-heading{align-items:flex-start;flex-direction:column;gap:6px}#stErpModelSummary .erp-compact-summary-table{max-height:520px}#stErpModelSummary .erp-summary-footnote{gap:3px}}
