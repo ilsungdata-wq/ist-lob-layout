@@ -124,3 +124,16 @@ body[data-view="st-info"] .app-shell{overflow:visible!important}
 @media(max-width:768px){.erp-period-inspector{grid-template-columns:repeat(2,minmax(0,1fr))}.erp-period-inspector>div:first-child{grid-column:1/-1}}
 
 #stErpModelTimeline .erp-price-track button{color:#fff!important;font-weight:600!important}
+.erp-model-gap-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 18px}
+.erp-model-gap-totals>div{padding:12px 15px;background:#f0f8f5;border:1px solid #d6e9df;border-radius:7px}
+.erp-model-gap-totals .down{background:#fff4f4;border-color:#edd6da}.erp-model-gap-totals .net{background:#edf3fc;border-color:#d3e1f4}
+.erp-model-gap-totals small{display:block;font-size:12px;color:#61758c}.erp-model-gap-totals b{display:block;font-size:22px;margin-top:5px;color:#0c7b59}
+.erp-model-gap-totals .down b{color:#bc3340}.erp-model-gap-totals .net b{color:#174f95}
+#stErpModelTimeline .erp-model-name{border:0;background:none;padding:0;font-weight:700!important;color:#163f6b!important;cursor:pointer;text-align:left}
+.erp-model-detail-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px}.erp-model-detail-heading h3{margin:0;font-size:16px}.erp-model-detail-heading span{font-size:12px;color:#61758c}
+.erp-model-code-table{overflow:auto;max-height:480px;border:1px solid #d8e3ef;border-radius:8px}.erp-model-code-table table{width:100%;border-collapse:separate;border-spacing:0;min-width:1050px;font-size:12px}
+.erp-model-code-table th,.erp-model-code-table td{padding:11px 12px;white-space:nowrap;text-align:right;border-bottom:1px solid #e5edf5}
+.erp-model-code-table th{position:sticky;top:0;background:#eef4fc;z-index:1;color:#163f6b}.erp-model-code-table th:nth-child(-n+4),.erp-model-code-table td:nth-child(-n+4){text-align:left}
+.erp-model-code-table tbody tr:nth-child(even){background:#f7faff}.erp-model-code-table button{background:none;border:0;padding:0;color:#174f95;cursor:pointer;text-decoration:underline;font:inherit}
+.erp-model-code-table .negative{color:#bc3340}.erp-model-code-table .positive{color:#087a48}
+@media(max-width:768px){.erp-model-gap-totals{gap:6px;margin:10px}.erp-model-gap-totals>div{padding:10px 7px}.erp-model-gap-totals b{font-size:16px}.erp-model-gap-totals small{font-size:11px}.erp-model-detail-heading{align-items:flex-start;flex-direction:column}}
