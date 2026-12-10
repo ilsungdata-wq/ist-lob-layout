@@ -85,7 +85,7 @@ function selectStation(p,station){
  p.station=station||null;p.jig=null;delete p.newJig;
  if(!station){p.status='unmatched';return}
  const suggestions=jigSuggestions(p),top=suggestions[0],second=suggestions[1];
- if(top&&top.score>=90&&(!second||top.score-second.score>=10)){p.jig=top.jig;p.status='ready'}
+ if((top&&top.score>=90&&(!second||top.score-second.score>=10))||(!p.jigName&&suggestions.length===1)){p.jig=top.jig;p.status='ready'}
  else if(!suggestions.length){p.newJig=p.jigName||p.stationName;p.status='ready'}
  else{p.status='select-jig'}
 }
