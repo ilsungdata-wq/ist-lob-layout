@@ -144,3 +144,11 @@
 #stInfoView .stdash-timeline-scroll{max-height:min(56vh,620px);overscroll-behavior:contain;scrollbar-gutter:stable}
 #stInfoView .stdash-axis{position:sticky;top:0;z-index:2}
 #stInfoView .stdash-stage-buttons{max-height:90px;overflow:auto}
+
+/* Restore the three overview GAP cards requested by the owner. */
+#stInfoView #stDashboardTotals{grid-template-columns:repeat(3,minmax(0,1fr))}
+#stInfoView #stDashboardTotals .stdash-gap-increase{background:#f0f9f5;border:1px solid #d3eadd;padding:18px 21px}
+#stInfoView #stDashboardTotals .stdash-gap-decrease{background:#fff3f5;border:1px solid #f0d6dc}
+#stInfoView #stDashboardTotals .stdash-gap-net{background:#edf4ff;border:1px solid #d3e1fa}
+#stInfoView #stDashboardTotals .stdash-gap-net strong.positive{color:#225ba5!important}
+@media(max-width:700px){#stInfoView #stDashboardTotals{grid-template-columns:1fr}}

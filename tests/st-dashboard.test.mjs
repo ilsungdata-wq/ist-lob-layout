@@ -11,7 +11,7 @@ test('dashboard separates a positive mass-baseline gain from a negative last-cha
  const [m]=buildStDashboardModels(periods,daily,{to:'2026-01-10'});
  assert.equal(m.baseGap,140280000);assert.equal(m.latestGap,-49320000);assert.equal(m.massQty,300000);assert.equal(m.currentPrice,25193);assert.equal(m.representativeCode,'B');
  assert.deepEqual(m.stages.map(s=>s.baseGap),[0,47400000,92880000]);assert.deepEqual(m.stages.map(s=>s.cumulativeQty),[180000,210000,300000]);
- const html=stDashboardCards([m]);assert.match(html,/GAP so giá khởi điểm mass/);assert.match(html,/GAP giai đoạn mới nhất/);assert.match(html,/140\.280\.000/);assert.match(html,/-49\.320\.000/);
+ const html=stDashboardCards([m],{modelDetail:true});assert.match(html,/GAP so giá khởi điểm mass/);assert.match(html,/GAP giai đoạn mới nhất/);assert.match(html,/140\.280\.000/);assert.match(html,/-49\.320\.000/);
 });
 test('new mass S958 Block 3 retains all three Plan bands and starts with zero mass GAP',()=>{
  const ps=[p('B','2026-11-26','2026-11-26',10,'S958 Block 3'),p('B','2026-11-27','2026-11-27',1000,'S958 Block 3'),p('B','2026-11-28','2026-12-10',9746,'S958 Block 3')];
@@ -26,7 +26,7 @@ test('asynchronous codes never apply representative prices to other code Plan',(
  const ds=[d('A','2026-01-05',11000,100),d('C','2026-01-06',20000,900),d('C','2026-01-07',19000,50)];const [m]=buildStDashboardModels(ps,ds,{to:'2026-01-10'});assert.equal(m.massQty,1050);assert.equal(m.baseGap,50000);assert.equal(m.massValue,20050000);assert.equal(m.stages.reduce((n,s)=>n+s.qty,0),1050);
 });
 test('unmatched daily mass prices are visibly unresolved rather than assigned zero GAP',()=>{
- const [m]=buildStDashboardModels([p('A','2026-01-01','2026-01-10',10000)],[d('A','2026-01-02',12000,200)],{to:'2026-01-10'});assert.equal(m.baseUnknownQty,200);assert.equal(m.massQty,200);assert.equal(m.massValue,2400000);assert.match(stDashboardCards([m]),/200 EA chưa xác định GAP/);
+ const [m]=buildStDashboardModels([p('A','2026-01-01','2026-01-10',10000)],[d('A','2026-01-02',12000,200)],{to:'2026-01-10'});assert.equal(m.baseUnknownQty,200);assert.equal(m.massQty,200);assert.equal(m.massValue,2400000);assert.match(stDashboardCards([m],{modelDetail:true}),/200 EA chưa xác định GAP/);
  assert.match(stDashboardCards([]),/Không có dữ liệu/);
 });
 test('controller keeps Parent Codes in the modal and binds X/backdrop closing',()=>{
@@ -39,4 +39,11 @@ test('controller keeps Parent Codes in the modal and binds X/backdrop closing',(
 test('KPI strip computes per-person price by Model and Published SX+QC, without NaN on empty results',()=>{
  const source=fs.readFileSync(new URL('../st-info.js',import.meta.url),'utf8'),host={innerHTML:''};
  const ctx={catalog:[],modelMetricRows:[],modelReportMetricRows:[{model_name:'S947 Block',direct_mp:12,uph:230,lob:85.6}],massFinancialRows:r=>r.filter(x=>x.current_price>1000),lobModelKey:s=>s.toLowerCase().replace('block 3','block'),modelKey:s=>s.toLowerCase(),percentValue:Number,percent:n=>n,decimal:new Intl.NumberFormat('vi-VN',{maximumFractionDigits:3}),money:new Intl.NumberFormat('vi-VN',{maximumFractionDigits:0}),esc:String,$:()=>host,rows:[{model_name:'S947 Block 3',current_price:1000,current_st:1},{model_name:'S947 Block 3',current_price:7658,current_st:2.223}]};vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function renderKpis('),source.indexOf("let stCommittedSearch=''")),ctx);vm.runInContext('renderKpis(rows)',ctx);assert.match(host.innerHTML,/638 đ\/MP/);assert.match(host.innerHTML,/19,17 EA\/người\/giờ/);assert.match(host.innerHTML,/12 người/);vm.runInContext('renderKpis([])',ctx);assert.doesNotMatch(host.innerHTML,/NaN|Infinity|638/);
+});
+
+test('overview restores GAP increase, decrease and net from previous-price differences',()=>{
+ const [m]=buildStDashboardModels(periods,daily,{to:'2026-01-10'}),html=stDashboardCards([m]);
+ assert.match(html,/>GAP tăng</);assert.match(html,/>GAP giảm</);assert.match(html,/>GAP ròng</);
+ assert.match(html,/47\.400\.000 đ/);assert.match(html,/-49\.320\.000 đ/);assert.match(html,/-1\.920\.000 đ/);
+ assert.doesNotMatch(html,/GAP so giá khởi điểm mass|GAP giai đoạn mới nhất|Plan sản xuất mass/);
 });
