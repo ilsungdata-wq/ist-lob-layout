@@ -841,3 +841,17 @@ body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImp
 #jigView .jig-name-with-remove{display:flex;flex-direction:column;gap:7px;align-items:stretch}
 #jigView .jig-delete-row{align-self:flex-end;border:1px solid #f0b9b9;color:#a51f1f;background:#fff7f7;border-radius:6px;padding:5px 9px;font:inherit;font-size:11px;cursor:pointer}
 #jigView .jig-delete-row:hover{background:#ffe7e7}
+
+/* One explicit edit switch for the active workspace. */
+.topbar .edit-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:38px;padding:7px 11px;border:1px solid #90b4d5;border-radius:8px;background:#ffffff12;color:#fff;font:600 12px/1.2 system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.topbar .edit-mode-toggle:focus-visible{outline:3px solid #a7f3d0;outline-offset:3px}
+.topbar .edit-mode-toggle:disabled{opacity:.55;cursor:default}
+.topbar .edit-mode-toggle b{min-width:24px;font-size:10px;letter-spacing:.04em;color:#e2e8f0}
+.edit-mode-track{position:relative;display:inline-block;flex:0 0 38px;width:38px;height:22px;border:1px solid #afc4d7;border-radius:999px;background:#71879c;box-sizing:border-box;transition:background .15s}
+.edit-mode-track>span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.topbar .edit-mode-toggle[aria-checked="true"]{border-color:#6ee7b7;background:#10b98120}
+.edit-mode-toggle[aria-checked="true"] .edit-mode-track{background:#10b981;border-color:#34d399}
+.edit-mode-toggle[aria-checked="true"] .edit-mode-track>span{transform:translateX(16px)}
+.topbar .edit-mode-toggle[aria-checked="true"] b{color:#a7f3d0}
+@media(max-width:768px){.topbar .edit-mode-toggle{min-height:44px;gap:6px;padding:7px 9px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.edit-mode-track,.edit-mode-track>span{transition:none}}
