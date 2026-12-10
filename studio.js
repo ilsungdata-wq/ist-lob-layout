@@ -95,8 +95,12 @@ const JIG_SPEC_PRESET_KEY='ist-jig-setup-spec-presets-v1';
 const JIG_SPEC_DEFAULTS=['Áp lực: 5,5 ± 0,5 kgf/㎠'];
 function jigSpecPresets(){
   let saved=[];
-  try{const parsed=JSON.parse(localStorage.getItem(JIG_SPEC_PRESET_KEY)||'[]');if(Array.isArray(parsed))saved=parsed.filter(x=>typeof x==='string')}catch(error){console.warn('Chưa đọc được mẫu thông số máy',error)}
-  return [...new Set([...JIG_SPEC_DEFAULTS,...saved,...(model()?.processes||[]).flatMap(st=>getJigs(st).map(jig=>jig.spec||'')).filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].slice(0,100);
+  try{
+    const parsed=JSON.parse(localStorage.getItem(JIG_SPEC_PRESET_KEY)||'[]');
+    if(Array.isArray(parsed))saved=parsed.filter(x=>typeof x==='string');
+  }catch(error){console.warn('Chưa đọc được mẫu thông số máy',error)}
+  const fromJigs=(model()?.processes||[]).flatMap(st=>getJigs(st).map(jig=>jig.spec||''));
+  return [...new Set([...JIG_SPEC_DEFAULTS,...saved,...fromJigs].filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].slice(0,100);
 }
 function saveJigSpecPreset(spec){
   const value=String(spec||'').trim();
