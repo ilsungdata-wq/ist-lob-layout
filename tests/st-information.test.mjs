@@ -226,16 +226,16 @@ test('BOM catalog supports unpriced Parent Codes, manual price entry, and layout
 });
 
 
-test('operating KPI strip follows the common filters with Published LOB metrics',()=>{
+test('summary cards follow the common filters with Published LOB metrics',()=>{
  const modelSummaryMigration=read('supabase/migrations/20261104000100_st_model_summary_metrics.sql');
  assert.match(html,/id="stModelSummary"/);
  assert.match(script,/get_st_all_model_report_metrics/);
  assert.match(script,/Net Price Avg \/ Direct MP/);
- assert.match(script,/MP trực tiếp · SX \+ QC/);
+ assert.match(script,/MP trực tiếp \(SX \+ QC\)/);
  assert.match(script,/refreshStSession/);
  assert.match(script,/\/functions\/v1\/st-erp-preview/);
  assert.match(script,/jwtExpired/);
- assert.match(script,/Net Price\/người Avg/);
+ assert.match(script,/Net Price \/ người/);
  assert.match(script,/st-model-summary-table/);
  assert.match(modelSummaryMigration,/get_st_all_model_layout_metrics/);
  assert.match(modelSummaryMigration,/jsonb_array_elements/);
@@ -254,7 +254,7 @@ test('full model report presents financial, S/T and layout metrics in one compac
  assert.match(html,/id="stReportModelPicker"/);
  assert.match(script,/renderReportModelPicker/);
  assert.match(script,/showModelOverviewBase/);
- assert.match(script,/Net Price\/người Avg/);
+ assert.match(script,/Net Price \/ người/);
  assert.match(script,/Set \/ Person/);
  assert.match(script,/metricNameByKey/);
  assert.match(script,/catalogNameByKey/);
@@ -306,7 +306,7 @@ test('S/T opens the saved Model overview and recomputes accurate Net Price per p
  assert.match(script,/const loadCatalogBase=loadCatalog/);
  assert.match(script,/hasSpecificModels\(\)\)await showModelOverview\(\)/);
  assert.match(script,/items\.reduce\(\(n,r\)=>n\+Number\(r\.current_price\|\|0\),0\)\/items\.length\/mp/);
- assert.match(script,/Net Price\/người Avg/);
+ assert.match(script,/Net Price \/ người/);
 });
 
 
@@ -315,7 +315,7 @@ test('S/T compact cards use Published Block 3 LOB and count SX plus QC manpower'
  assert.match(script,/const lobModelKey=v=>modelKey\(v\)/);
  assert.match(script,/replace\(\/\\bblock\\s\*3\\b\/g,'block'\)/);
  assert.match(script,/MP trực tiếp \(SX \+ QC\)/);
- assert.match(script,/Net Price\/người Avg/);
+ assert.match(script,/Net Price \/ người/);
  assert.match(script,/per\.length\?money\.format\(mean\(per\)\)/);
  assert.match(script,/const showModelOverviewBase=showModelOverview/);
  assert.match(script,/overview\.appendChild\(section\)/);
