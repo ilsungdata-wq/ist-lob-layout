@@ -53,12 +53,12 @@ function extract(workbook,targetModel=''){
    const row=rows[i]||[],vi=processColumn>=0?cell(row[processColumn]):'';
    // Vietnamese station headings are merged across multiple Attach/Press Jig rows.
    if(vi)groupName=vi.replace(/^\s*\d+[.)]\s*/,'');
-   const spec=pressure(row[noteColumn])||row.map(pressure).find(Boolean);
-   if(!spec)continue;
+   const spec=pressure(row[noteColumn])||row.map(pressure).find(Boolean)||'';
    const jigName=jigColumn>=0?cell(row[jigColumn]):'';
    const originalProcess=stageColumn>=0?cell(row[stageColumn]):'';
    const stationName=groupName||jigName||originalProcess;
    if(!stationName||!jigName||/^(?:[-—]|수작업)$/i.test(jigName))continue;
+   // The applied-Jig column is the inventory source, even when the WI row has no pressure specification.
    out.push({sheet:name,row:i+1,stationName,jigName,originalProcess,spec});
   }
  }
@@ -117,7 +117,7 @@ function renderPreview(){
  const box=$id('wiSpecPreviewBody');if(!box||!pending)return;
  const {items,stations}=pending;
  const ready=items.filter(p=>p.status==='ready').length,unassigned=items.filter(p=>!p.station).length;
- $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+stations.length+' công đoạn LOB · '+items.length+' Jig từ W.I · '+ready+' đã ghép · '+unassigned+' chưa gán.'+(mayApply()?' Rà soát rồi xác nhận lưu.':' Chế độ View chỉ đối chiếu, không ghi dữ liệu.');
+ $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+stations.length+' công đoạn LOB · '+items.length+' Jig từ cột Áp dụng Jig của W.I · '+ready+' đã ghép · '+unassigned+' chưa gán.'+(mayApply()?' Rà soát rồi xác nhận lưu.':' Chế độ View chỉ đối chiếu, không ghi dữ liệu.');
  const stationDropdown=(chosen,attr,i)=>'<select '+attr+'="'+i+'" aria-label="Chọn công đoạn LOB"><option value="">-- Chọn công đoạn LOB --</option>'+stations.map((st,k)=>'<option value="'+k+'" '+(st===chosen?'selected':'')+'>'+enc((k+1)+'. '+st.name)+'</option>').join('')+'</select>';
  const sourceOptions=(station,index)=>{
   const used=new Set(items.filter(p=>p.station===station).map(p=>items.indexOf(p)));
@@ -170,6 +170,12 @@ function renderPreview(){
   const p=items[Number(el.dataset.newJig)];p.newJig=el.value;
   p.status=el.value.trim()?'ready':'no-jig';updateApply();
  });
+ box.querySelectorAll('[data-source-jig-name]').forEach(el=>el.oninput=()=>{
+  const p=items[Number(el.dataset.sourceJigName)],previous=p.jigName;
+  p.jigName=el.value;
+  if(p.newJig!==undefined&&p.newJig===previous)p.newJig=el.value;
+  updateApply();
+ });
  box.querySelectorAll('[data-spec-edit]').forEach(el=>el.oninput=()=>{
   const p=items[Number(el.dataset.specEdit)];p.spec=el.value;updateApply();
  });
@@ -177,7 +183,7 @@ function renderPreview(){
 }
 function updateApply(){
  const button=$id('wiSpecApply');if(!button||!pending)return;
- const ready=pending.items.filter(p=>p.status==='ready'&&p.station&&(p.jig||p.newJig?.trim())&&p.spec?.trim()&&p.spec?.trim());
+ const ready=pending.items.filter(p=>p.status==='ready'&&p.station&&(p.jig||p.newJig?.trim()));
  button.disabled=!(mayApply()&&ready.length);
  button.title=!mayApply()?'Chuyển sang Chỉnh sửa Thiết bị & Jig để lưu.':button.disabled?'Chọn Jig nhận và thông số máy trước khi lưu.':'';
 }
@@ -188,7 +194,7 @@ async function chooseExcel(file){
   const current=model(),key=(current._remote?.versionId||current.name+'::'+current.version);
   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
   const extracted=extract(workbook,current.name);
-  if(!extracted.length){alert('Đã đọc Process Map nhưng chưa tìm thấy thông số áp lực gắn với công đoạn.');return}
+  if(!extracted.length){alert('Chưa tìm thấy tên Jig ở cột Áp dụng Jig (적용 지그). Kiểm tra sheet và tiêu đề cột.');return}
   const items=proposals(extracted,current.processes||[]);
   pending={key,filename:file.name,file,items,stations:current.processes||[]};
   renderPreview();$id('wiSpecPreviewDialog').showModal();
@@ -208,15 +214,15 @@ async function apply(){
   if(targets.has(key)){alert('Có nhiều dòng W.I cùng chọn một Jig. Hãy rà soát lại lựa chọn trước khi lưu.');return}
   targets.set(key,p);
  }
- const count=ready.filter(p=>p.newJig?.trim()||p.jig?.spec!==p.spec).length;
- if(!count&&!ready.some(p=>p.newJig?.trim())){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
+ const count=ready.filter(p=>p.newJig?.trim()||(p.spec?.trim()&&p.jig?.spec!==p.spec)).length;
+ if(!count){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
  if(!confirm(`Cập nhật thông số áp lực cho ${count} Jig trên ${current.name} · ${current.version}? Thông số cũ của những Jig này sẽ được thay thế.`))return;
  if(pending.file)await saveProcessMapOriginal(current,pending.file);
  if(!mayApply())return;
  snapshot();
  for(const p of ready){
-  if(p.jig)p.jig.spec=p.spec;
-  else getJigs(p.station).push({name:p.newJig.trim(),spec:p.spec,setup:0});
+  if(p.jig){if(p.spec?.trim())p.jig.spec=p.spec;}
+  else getJigs(p.station).push({name:p.newJig.trim(),spec:p.spec||'',setup:0});
  }
  renderAll();scheduleSave();
  $id('wiSpecPreviewDialog').close();pending=null;
