@@ -170,7 +170,7 @@ test('Process Map lists all applied Jig names even when pressure is absent',()=>
    ['VINYL SETTING','PROTECT VINYL B SETTING JIG','']];
  const found=parser().extract({SheetNames:['S741'],Sheets:{S741:{rows}}});
  assert.equal(found.length,4);
- assert.deepEqual(found.map(x=>x.jigName),[
+ assert.deepEqual(Array.from(found,x=>x.jigName),[
   'BURR CHECK JIG','METAL CLEAN JIG','DINO INSPECTION JIG (공용)','PROTECT VINYL B SETTING JIG']);
  assert.ok(found.every(x=>x.spec===''));
 });
