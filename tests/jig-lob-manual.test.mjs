@@ -35,3 +35,13 @@ test('Jig setup has quick dropdown and editable reusable text templates',()=>{
  assert.match(studio,/jig\.spec=picked/);
  assert.match(studio,/jig\.spec=value/);
 });
+
+test('each editable Jig has its own confirmed delete action without removing the LOB process',()=>{
+ assert.match(studio,/class="jig-delete-row"/);
+ assert.match(studio,/row\.querySelector\('\.jig-delete-row'\)/);
+ assert.match(studio,/if\(!canEditEquipment\(\)\)return/);
+ assert.match(studio,/window\.confirm\(/);
+ assert.match(studio,/list\.splice\(position,1\)/);
+ assert.match(studio,/station\.jigs=list/);
+ assert.match(studio,/renderAll\(\);scheduleSave\(\)/);
+});
