@@ -785,7 +785,7 @@ body.readonly #saveState{font-size:0!important}
 
 /* Viewer: expose ONLY the two Process Map/Equipment Excel controls in tab 4. */
 body.viewer-mode #jigView .tab-file-actions{display:flex!important;align-items:center;flex-wrap:wrap;gap:8px}
-body.viewer-mode #jigView .tab-file-actions>:not(#jigXlsxTemplateBtn):not(#processMapOriginalDownloadBtn){display:none!important}
+body.viewer-mode #jigView .tab-file-actions>:not(#jigXlsxTemplateBtn):not(#jigXlsxImportBtn):not(#processMapOriginalDownloadBtn):not(#wiSpecImportBtn){display:none!important}
 body.viewer-mode #jigView #jigXlsxTemplateBtn,body.viewer-mode #jigView #processMapOriginalDownloadBtn{display:inline-flex!important;align-items:center;justify-content:center}
 #jigView #jigXlsxImportBtn[hidden],#jigView #wiSpecImportBtn[hidden]{display:none!important}
 
@@ -803,3 +803,5 @@ body .shape-summary-help,body.viewer-mode .shape-summary-help{display:none!impor
 .wi-spec-dialog [data-review-status="ambiguous"],.wi-spec-dialog [data-review-status="duplicate"]{background:#fffaf0}
 .wi-spec-dialog [data-station-choice],.wi-spec-dialog [data-jig-choice]{max-width:320px;width:100%;min-width:180px}
 .wi-spec-dialog [data-new-jig]{display:block;margin-top:6px;width:100%}
+
+body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImportBtn{display:inline-flex!important;align-items:center;justify-content:center}
