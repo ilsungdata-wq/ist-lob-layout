@@ -132,12 +132,12 @@ function renderPreview(){
  for(let k=0;k<stations.length;k++){
   const station=stations[k],linked=items.map((p,i)=>({p,i})).filter(x=>x.p.station===station);
   result.push('<tr class="wi-lob-station"><td>'+(k+1)+'</td><td><strong>'+enc(station.name)+'</strong><small class="wi-source-jig">'+linked.length+' Jig đang ghép · '+(getJigs(station)||[]).length+' Jig đã lưu</small></td><td colspan="3">'+sourceOptions(station,k)+'</td><td>LOB</td></tr>');
-  for(const {p,i} of linked)result.push('<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.jigName||p.stationName)+'</strong><small class="wi-source-jig">Từ WI: '+enc(p.originalProcess||p.stationName)+'</small></td><td>'+targetPicker(p,i)+'</td><td><input data-spec-edit="'+i+'" aria-label="Thông số Jig / máy" value="'+enc(p.spec||'')+'"></td><td><button type="button" data-unassign="'+i+'" class="wi-match-suggestion">Đổi công đoạn</button></td><td>'+enc(p.status==='ready'?'Sẵn sàng':p.status==='duplicate'?'Trùng Jig':p.status==='select-jig'?'Chọn Jig':'Cần rà soát')+'</td></tr>');
+  for(const {p,i} of linked)result.push('<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><input data-source-jig-name="'+i+'" aria-label="Sửa tên Jig trước khi gán" value="'+enc(p.jigName||p.stationName)+'"><small class="wi-source-jig">Từ WI: '+enc(p.originalProcess||p.stationName)+'</small></td><td>'+targetPicker(p,i)+'</td><td><input data-spec-edit="'+i+'" aria-label="Thông số Jig / máy" value="'+enc(p.spec||'')+'"></td><td><button type="button" data-unassign="'+i+'" class="wi-match-suggestion">Đổi công đoạn</button></td><td>'+enc(p.status==='ready'?'Sẵn sàng':p.status==='duplicate'?'Trùng Jig':p.status==='select-jig'?'Chọn Jig':'Cần rà soát')+'</td></tr>');
  }
  const missing=items.map((p,i)=>({p,i})).filter(x=>!x.p.station);
  if(missing.length){
   result.push('<tr class="wi-lob-station"><td>—</td><td><strong>Jig WI chưa ghép công đoạn LOB</strong></td><td colspan="4">Chọn công đoạn để chuyển Jig vào đúng vị trí LOB.</td></tr>');
-  for(const {p,i} of missing)result.push('<tr data-review-status="unmatched"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.jigName||p.stationName)+'</strong><small class="wi-source-jig">'+enc(p.stationName)+'</small></td><td>'+stationDropdown(null,'data-station-choice',i)+'</td><td>'+enc(p.spec)+'</td><td>'+(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('')+'</td><td>Chưa ghép</td></tr>');
+  for(const {p,i} of missing)result.push('<tr data-review-status="unmatched"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><input data-source-jig-name="'+i+'" aria-label="Sửa tên Jig trước khi gán" value="'+enc(p.jigName||p.stationName)+'"><small class="wi-source-jig">'+enc(p.stationName)+'</small></td><td>'+stationDropdown(null,'data-station-choice',i)+'</td><td>'+enc(p.spec)+'</td><td>'+(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('')+'</td><td>Chưa ghép</td></tr>');
  }
  box.innerHTML=result.join('');
  box.querySelectorAll('[data-lob-add]').forEach(el=>el.onchange=()=>{
@@ -216,7 +216,7 @@ async function apply(){
  }
  const count=ready.filter(p=>p.newJig?.trim()||(p.spec?.trim()&&p.jig?.spec!==p.spec)).length;
  if(!count){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
- if(!confirm(`Cập nhật thông số áp lực cho ${count} Jig trên ${current.name} · ${current.version}? Thông số cũ của những Jig này sẽ được thay thế.`))return;
+ if(!confirm(`Thêm hoặc cập nhật ${count} Jig trên ${current.name} · ${current.version}? Thông số cũ của những Jig này sẽ được thay thế.`))return;
  if(pending.file)await saveProcessMapOriginal(current,pending.file);
  if(!mayApply())return;
  snapshot();
@@ -226,7 +226,7 @@ async function apply(){
  }
  renderAll();scheduleSave();
  $id('wiSpecPreviewDialog').close();pending=null;
- alert('Đã cập nhật '+count+' thông số Jig. Hãy kiểm tra cột Thông số setup và nhấn Lưu thiết bị để xác nhận.');
+ alert('Đã thêm/cập nhật '+count+' Jig. Hãy kiểm tra cột Thông số setup và nhấn Lưu thiết bị để xác nhận.');
 }
 
 async function processMapApi(){
