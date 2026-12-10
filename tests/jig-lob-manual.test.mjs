@@ -19,3 +19,19 @@ test('manual Jig input is anchored to the LOB station and edit permission',()=>{
  assert.match(studio,/scheduleSave\(\)/);
  assert.match(html,/Tất cả công đoạn theo thứ tự LOB/);
 });
+
+test('Add Jig is placed in its own row after the LOB station details',()=>{
+ assert.match(studio,/class="jig-lob-add-row"/);
+ assert.match(studio,/return heading\+details\+addRow/);
+ assert.match(studio,/Thêm Jig vào công đoạn/);
+});
+test('Jig setup has quick dropdown and editable reusable text templates',()=>{
+ assert.match(studio,/JIG_SPEC_PRESET_KEY/);
+ assert.match(studio,/function jigSpecPresets\(\)/);
+ assert.match(studio,/function saveJigSpecPreset\(spec\)/);
+ assert.match(studio,/class="inventory-jig-spec-select"/);
+ assert.match(studio,/class="inventory-jig-spec"/);
+ assert.match(studio,/jig-spec-save-preset/);
+ assert.match(studio,/jig\.spec=picked/);
+ assert.match(studio,/jig\.spec=value/);
+});
