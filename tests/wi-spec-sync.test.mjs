@@ -146,7 +146,7 @@ test('uncertain station names require manual selection rather than speculative o
 
 test('Jig import lets user name a new Jig after its selected LOB station',()=>{
  assert.match(source,/value="new-lob"/);
- assert.match(source,/Dùng tên công đoạn LOB/);
+ assert.match(source,/Tên theo công đoạn LOB/);
  assert.match(source,/p\.newJig=el\.value==='new-lob'\?p\.station\.name/);
  assert.match(source,/p\.station\.id\+'::'\+p\.newJig\.trim\(\)\.toUpperCase\(\)/);
  assert.match(source,/if\(!mayApply\(\)\)\{alert/);
