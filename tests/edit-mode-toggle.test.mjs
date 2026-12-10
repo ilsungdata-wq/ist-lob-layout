@@ -56,3 +56,9 @@ test('header exposes one keyboard-accessible switch and retains the management m
  h.context.editingModule='layout';h.context.canEdit=()=>true;h.context.applyRole();assert.match(node('modeActions').innerHTML,/aria-checked="true"/);
  h.context.canEdit=()=>false;h.context.applyRole();assert.match(node('modeActions').innerHTML,/aria-checked="false"/);assert.equal(h.context.editingModule,null);
 });
+
+
+test('Layout OFF uses the Office exit cleanup when it is available',async()=>{
+ const h=setup({module:'layout'});h.context.finalLeaveOffice=()=>h.calls.push('office-exit');
+ await h.context.toggleEditMode();assert.deepEqual(h.calls,['office-exit']);
+});
