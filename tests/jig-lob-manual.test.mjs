@@ -45,3 +45,13 @@ test('each editable Jig has its own confirmed delete action without removing the
  assert.match(studio,/station\.jigs=list/);
  assert.match(studio,/renderAll\(\);scheduleSave\(\)/);
 });
+
+test('LOB station heading displays name once, not repeated in Jig detail rows',()=>{
+ const start=studio.indexOf('const details=items.map(jig=>');
+ const end=studio.indexOf('const addRow=editable?',start);
+ assert.ok(start>=0&&end>start);
+ const details=studio.slice(start,end);
+ assert.doesNotMatch(details,/esc\(station\.name\)/);
+ assert.match(details,/class="jig-lob-detail-indent"/);
+ assert.match(studio,/class="jig-lob-station-row"/);
+});
