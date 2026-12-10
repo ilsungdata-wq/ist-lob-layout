@@ -151,3 +151,13 @@ test('Jig import lets user name a new Jig after its selected LOB station',()=>{
  assert.match(source,/p\.station\.id\+'::'\+p\.newJig\.trim\(\)\.toUpperCase\(\)/);
  assert.match(source,/if\(!mayApply\(\)\)\{alert/);
 });
+
+test('LOB-first review renders station grouping, multiple Jig assignments and editable machine parameters',()=>{
+ assert.match(source,/class="wi-lob-station"/);
+ assert.match(source,/data-lob-add/);
+ assert.match(source,/data-spec-edit/);
+ assert.match(source,/data-unassign/);
+ assert.match(source,/items\.map\(\(p,i\)=>\(\{p,i\}\)\)\.filter\(x=>x\.p\.station===station\)/);
+ assert.match(source,/p\.spec=el\.value/);
+ assert.match(html,/Thông số máy \/ setup/);
+});
