@@ -161,3 +161,24 @@ test('LOB-first review renders station grouping, multiple Jig assignments and ed
  assert.match(source,/p\.spec=el\.value/);
  assert.match(html,/Thông số máy \/ setup/);
 });
+
+test('Process Map lists all applied Jig names even when pressure is absent',()=>{
+ const rows=[['공정명','적용 지그','비고'],
+   ['BURR CHECK','BURR CHECK JIG',''],
+   ['METAL CLEAN','METAL CLEAN JIG','자동 세척 장비'],
+   ['DINO INSPECTION','DINO INSPECTION JIG (공용)',''],
+   ['VINYL SETTING','PROTECT VINYL B SETTING JIG','']];
+ const found=parser().extract({SheetNames:['S741'],Sheets:{S741:{rows}}});
+ assert.equal(found.length,4);
+ assert.deepEqual(found.map(x=>x.jigName),[
+  'BURR CHECK JIG','METAL CLEAN JIG','DINO INSPECTION JIG (공용)','PROTECT VINYL B SETTING JIG']);
+ assert.ok(found.every(x=>x.spec===''));
+});
+test('LOB-first mapping gives all source Jigs editable names and preserves editable machine parameters',()=>{
+ assert.match(source,/data-source-jig-name/);
+ assert.match(source,/p\.jigName=el\.value/);
+ assert.match(source,/p\.newJig=el\.value/);
+ assert.match(source,/data-lob-add/);
+ assert.match(source,/data-spec-edit/);
+ assert.match(source,/if\(p\.jig\)\{if\(p\.spec\?\.trim\(\)\)/);
+});
