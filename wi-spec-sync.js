@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const $id=id=>document.getElementById(id);
-const norm=value=>String(value??'').normalize('NFKC').toUpperCase().replace(/\([^)]*\)/g,' ').replace(/\b(?:S|SIDE)\s+(?=METAL\s+SHEET)/g,'').replace(/\b\d+\s*P\b/g,'').replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+const norm=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/Đ/g,'D').replace(/đ/g,'d').toUpperCase().replace(/\([^)]*\)/g,' ').replace(/\b(?:S|SIDE)\s+(?=METAL\s+SHEET)/g,'').replace(/\b\d+\s*P\b/g,'').replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const numbers=value=>{const m=String(value??'').match(/\(([^)]*)\)/);return m?(m[1].match(/\d+/g)||[]).sort((a,b)=>+a-+b).join(','):''};
 const pressure=value=>{
  const lines=String(value??'').split(/\n|\r|(?=■)/).map(v=>v.trim());
@@ -31,43 +31,79 @@ const scoreMatch=(raw,station)=>{
 const cell=v=>String(v??'').trim();
 const isStageHeader=t=>/^(?:APPLY\s*JIG|JIG\s*NAME|공정명|적용\s*지그|PROCESS\s*NAME|TÊN\s*CÔNG\s*ĐOẠN)/i.test(t.trim());
 const isNoteHeader=t=>/^(?:비고|REMARK|NOTE|GHI\s*CHÚ|SPECIFICATION|THÔNG\s*SỐ)/i.test(t.trim());
-function extract(workbook){
- const out=[];
- for(const name of workbook.SheetNames){
-  if(workbook.Workbook?.Sheets?.find(s=>s.name===name)?.Hidden)continue;
+function extract(workbook,targetModel=''){
+ const out=[],visible=(workbook.SheetNames||[]).filter(name=>!workbook.Workbook?.Sheets?.find(s=>s.name===name)?.Hidden);
+ const key=norm(targetModel).replace(/\s+/g,''),named=key?visible.filter(name=>norm(name).replace(/\s+/g,'')===key):[];
+ const sheets=named.length?named:visible;
+ for(const name of sheets){
   const sheet=workbook.Sheets[name];if(!sheet)continue;
   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false});
-  let titleRow=-1,stageColumn=-1,noteColumn=-1,jigColumn=-1;
+  let titleRow=-1,stageColumn=-1,noteColumn=-1,jigColumn=-1,processColumn=-1;
   for(let i=0;i<Math.min(rows.length,35);i++){
-   const values=rows[i]||[];const a=values.findIndex(v=>isStageHeader(cell(v))),b=values.findIndex(v=>isNoteHeader(cell(v)));
-   if(a>=0&&b>=0){titleRow=i;stageColumn=a;noteColumn=b;jigColumn=values.findIndex(v=>/^(?:APPLY\s*JIG|JIG\s*NAME|적용\s*지그)/i.test(cell(v)));break}
-  }
-  for(let i=Math.max(0,titleRow+1);i<rows.length;i++){
-   const row=rows[i]||[];const indexed=titleRow>=0?pressure(row[noteColumn]):'';
-   const found=indexed||row.map(pressure).find(Boolean);
-   if(!found)continue;
-   let stationName=titleRow>=0?(jigColumn>=0?cell(row[jigColumn]):'')||cell(row[stageColumn]):'';
-   if(!stationName){
-    const strings=row.map(cell).filter(v=>/[A-Z]{3}/i.test(v)&&!/\bKgf\b|공압|PRESSURE/i.test(v));
-    stationName=strings.find(v=>/SHEET|ATTACH|WELD|PRESS|JIG|ASSY|LASER|TEST|DINO|VISION/i.test(v))||'';
+   const values=rows[i]||[],a=values.findIndex(v=>isStageHeader(cell(v))),b=values.findIndex(v=>isNoteHeader(cell(v)));
+   if(a>=0&&b>=0){titleRow=i;stageColumn=a;noteColumn=b;
+    jigColumn=values.findIndex(v=>/^(?:APPLY\s*JIG|JIG\s*NAME|적용\s*지그)/i.test(cell(v)));
+    processColumn=values.findIndex(v=>/^(?:TÊN\s*CÔNG\s*ĐOẠN)/i.test(cell(v)));
+    break;
    }
-   if(!stationName)continue;
-   out.push({sheet:name,row:i+1,stationName,spec:found});
+  }
+  if(titleRow<0)continue;
+  let groupName='';
+  for(let i=titleRow+1;i<rows.length;i++){
+   const row=rows[i]||[],vi=processColumn>=0?cell(row[processColumn]):'';
+   // Vietnamese station headings are merged across multiple Attach/Press Jig rows.
+   if(vi)groupName=vi.replace(/^\s*\d+[.)]\s*/,'');
+   const spec=pressure(row[noteColumn])||row.map(pressure).find(Boolean);
+   if(!spec)continue;
+   const jigName=jigColumn>=0?cell(row[jigColumn]):'';
+   const originalProcess=stageColumn>=0?cell(row[stageColumn]):'';
+   const stationName=groupName||originalProcess||jigName;
+   if(!stationName||!jigName||/^(?:[-—]|수작업)$/i.test(jigName))continue;
+   out.push({sheet:name,row:i+1,stationName,jigName,originalProcess,spec});
   }
  }
  return out;
 }
+function candidatesFor(item,stations){
+ return stations.map(station=>{
+  const jigs=getJigs(station)||[];
+  const nameScore=Math.max(scoreMatch(item.stationName,station.name),scoreMatch(item.originalProcess||'',station.name));
+  const jigScore=Math.max(0,...jigs.map(j=>scoreMatch(item.jigName,j.name||j.eqType||'')));
+  const raw=norm(item.stationName).split(' ').filter(t=>t.length>2&&!['TAPE','GAN','PRESS','JIG','ATTACH'].includes(t));
+  const lob=norm(station.name).split(' ');
+  const tokenScore=raw.length?Math.round(raw.filter(t=>lob.includes(t)).length/raw.length*90):0;
+  const score=Math.max(nameScore,tokenScore,jigScore>=90?Math.max(85,jigScore):0);
+  return{station,score,jigScore};
+ }).filter(c=>c.score>=45).sort((a,b)=>b.score-a.score).slice(0,5);
+}
+function jigSuggestions(p){
+ if(!p.station)return[];
+ return(getJigs(p.station)||[]).map((jig,index)=>({jig,index,score:scoreMatch(p.jigName,jig.name||jig.eqType||'')})).sort((a,b)=>b.score-a.score);
+}
+function selectStation(p,station){
+ p.station=station||null;p.jig=null;delete p.newJig;
+ if(!station){p.status='unmatched';return}
+ const suggestions=jigSuggestions(p),top=suggestions[0],second=suggestions[1];
+ if(top&&top.score>=90&&(!second||top.score-second.score>=10)){p.jig=top.jig;p.status='ready'}
+ else if(!suggestions.length){p.newJig=p.jigName;p.status='ready'}
+ else{p.status='select-jig'}
+}
 function proposals(rows,stations){
- const list=[];
- for(const item of rows){
-  const hits=stations.map(station=>({station,score:scoreMatch(item.stationName,station.name)})).filter(x=>x.score>=85).sort((a,b)=>b.score-a.score);
-  let status='unmatched',station=null,jig=null,newJig;
-  if(hits.length===1||(hits.length&&hits[0].score>hits[1]?.score)){station=hits[0].station;const jigs=getJigs(station).filter(Boolean);if(jigs.length===1){status='ready';jig=jigs[0]}else if(jigs.length>1){status='select-jig'}else {status='ready';newJig=item.stationName}}
-  else if(hits.length)status='ambiguous';
-  list.push({...item,status,station,jig,...(newJig?{newJig}:{}),candidates:hits.map(x=>x.station)});
+ const list=rows.map(item=>{
+  const hits=candidatesFor(item,stations),p={...item,status:'unmatched',station:null,jig:null,candidates:hits};
+  const top=hits[0],second=hits[1];
+  // Only auto-assign a station when confidence is high and unambiguous.
+  if(top&&top.score>=90&&(!second||top.score-second.score>=12))selectStation(p,top.station);
+  else p.status=hits.length?'ambiguous':'unmatched';
+  return p;
+ });
+ // Do not mark two different Jigs on the same LOB station as duplicates.
+ // Conflicting records for the same exact Jig require manual review.
+ const used=new Map();
+ for(const p of list)if(p.status==='ready'&&p.jig){
+  if(used.has(p.jig)){p.status='duplicate';used.get(p.jig).status='duplicate'}
+  else used.set(p.jig,p);
  }
- const duplicates=new Map();for(const p of list)if(p.station){const key=p.station.id;duplicates.set(key,(duplicates.get(key)||0)+1)}
- for(const p of list)if(p.station&&duplicates.get(p.station.id)>1){p.status='duplicate';p.jig=null}
  return list;
 }
 function enc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -79,37 +115,36 @@ function renderPreview(){
  const box=$id('wiSpecPreviewBody');if(!box||!pending)return;
  const {items,stations}=pending;
  const stats={ready:0,review:0};items.forEach(p=>p.status==='ready'?stats.ready++:stats.review++);
- $id('wiSpecPreviewSummary').textContent=`${pending.filename} · ${items.length} dòng áp lực · ${stats.ready} khớp · ${stats.review} cần rà soát`;
+ $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+items.length+' dòng Jig có thông số · '+stats.ready+' sẵn sàng · '+stats.review+' cần rà soát. Không tự ghi dữ liệu khi chưa xác nhận.';
  box.innerHTML=items.map((p,i)=>{
-  let choice='';
-  if(p.station&&getJigs(p.station).length>1){const opts=getJigs(p.station).map((j,k)=>`<option value="${k}" ${j===p.jig?'selected':''}>${enc(j.name||j.eqType||'Jig '+(k+1))}</option>`).join('');choice=`<select data-jig-choice="${i}"><option value="">Chọn Jig phù hợp…</option>${opts}</select>`}
-  if(p.status==='no-jig'||p.newJig!==undefined)choice=`<input data-new-jig="${i}" aria-label="Tên Jig mới" placeholder="Nhập tên Jig để tạo" value="${enc(p.newJig||'')}">`;
-  const stationOptions=stations.map((station,k)=>`<option value="${k}" ${p.station===station?'selected':''}>${enc(station.name)}</option>`).join('');
-  const stationChoice=`<select data-station-choice="${i}" aria-label="Công đoạn LOB"><option value="">Chọn công đoạn…</option>${stationOptions}</select>`;
-  const label={ready:'Sẵn sàng',unmatched:'Không khớp',ambiguous:'Trùng công đoạn',duplicate:'Trùng dữ liệu W.I', 'select-jig':'Chọn Jig','no-jig':'Chưa khai báo Jig'}[p.status];
-  return `<tr><td>${enc(p.sheet)} · ${p.row}</td><td>${enc(p.stationName)}</td><td>${stationChoice}</td><td>${enc(p.spec)}</td><td>${choice||enc(p.jig?.name||label)}</td><td>${enc(label)}</td></tr>`;
+  const stationOptions=stations.map((station,k)=>'<option value="'+k+'" '+(p.station===station?'selected':'')+'>'+enc((k+1)+'. '+station.name)+'</option>').join('');
+  const hints=(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('');
+  const stationChoice='<select data-station-choice="'+i+'" aria-label="Chọn vị trí công đoạn LOB"><option value="">-- Chọn công đoạn LOB --</option>'+stationOptions+'</select>'+(p.status!=='ready'?'<div class="wi-match-hints">'+hints+'</div>':'');
+  const suggestions=jigSuggestions(p);
+  const jigOptions=suggestions.map(({jig,index,score})=>'<option value="'+index+'" '+(p.jig===jig?'selected':'')+'>'+enc(jig.name||jig.eqType||'Jig '+(index+1))+(score?' · '+score+'%':'')+'</option>').join('');
+  const selectedNew=p.newJig!==undefined;
+  const choice=p.station?'<select data-jig-choice="'+i+'" aria-label="Jig của công đoạn"><option value="">-- Chọn Jig --</option>'+jigOptions+'<option value="new" '+(selectedNew?'selected':'')+'>＋ Nhập tên Jig mới</option></select>'+(selectedNew?'<input data-new-jig="'+i+'" aria-label="Tên Jig mới" placeholder="Tên Jig từ WI" value="'+enc(p.newJig||'')+'">':''):'<span>Chọn công đoạn trước</span>';
+  const status={ready:'Đã ghép',unmatched:'Chưa khớp',ambiguous:'Cần chọn công đoạn',duplicate:'Trùng Jig, kiểm tra', 'select-jig':'Cần chọn Jig','no-jig':'Nhập tên Jig'}[p.status]||p.status;
+  return '<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.stationName)+'</strong><small class="wi-source-jig">Jig WI: '+enc(p.jigName)+'</small><small class="wi-source-jig">'+enc(p.originalProcess||'')+'</small></td><td>'+stationChoice+'</td><td>'+enc(p.spec)+'</td><td>'+choice+'</td><td>'+enc(status)+'</td></tr>';
  }).join('');
- box.querySelectorAll('[data-station-choice]').forEach(select=>select.onchange=()=>{
-  const p=items[Number(select.dataset.stationChoice)];
-  p.station=select.value===''?null:stations[Number(select.value)];
-  delete p.newJig;
-  const jigs=p.station?getJigs(p.station):[];
-  p.jig=jigs.length===1?jigs[0]:null;
-  if(p.station&&!jigs.length)p.newJig=p.stationName;
-  p.status=!p.station?'unmatched':p.jig||p.newJig?'ready':jigs.length?'select-jig':'no-jig';
+ box.querySelectorAll('[data-station-choice]').forEach(el=>el.onchange=()=>{
+  const p=items[Number(el.dataset.stationChoice)];
+  selectStation(p,el.value===''?null:stations[Number(el.value)]);
   renderPreview();
  });
- box.querySelectorAll('[data-jig-choice]').forEach(select=>select.onchange=()=>{
-  const p=items[Number(select.dataset.jigChoice)];
-  p.jig=select.value===''?null:getJigs(p.station)[Number(select.value)];
-  p.status=p.jig?'ready':'select-jig';
+ box.querySelectorAll('[data-station-hint]').forEach(el=>el.onclick=()=>{
+  const p=items[Number(el.dataset.stationHint)];
+  selectStation(p,stations[Number(el.dataset.stationIndex)]);
   renderPreview();
  });
- box.querySelectorAll('[data-new-jig]').forEach(input=>input.oninput=()=>{
-  const p=items[Number(input.dataset.newJig)];
-  p.newJig=input.value;
-  p.status=input.value.trim()?'ready':'no-jig';
-  updateApply();
+ box.querySelectorAll('[data-jig-choice]').forEach(el=>el.onchange=()=>{
+  const p=items[Number(el.dataset.jigChoice)];
+  if(el.value==='new'){p.jig=null;p.newJig=p.jigName;p.status=p.newJig.trim()?'ready':'no-jig'}
+  else {delete p.newJig;p.jig=el.value===''?null:getJigs(p.station)[Number(el.value)];p.status=p.jig?'ready':'select-jig'}
+  renderPreview();
+ });
+ box.querySelectorAll('[data-new-jig]').forEach(el=>el.oninput=()=>{
+  const p=items[Number(el.dataset.newJig)];p.newJig=el.value;p.status=el.value.trim()?'ready':'no-jig';updateApply();
  });
  updateApply();
 }
@@ -117,7 +152,6 @@ function updateApply(){
  const button=$id('wiSpecApply');
  button.disabled=!(mayApply()&&pending.items.some(p=>p.status==='ready'));
  button.title=!mayApply()?'Chọn Chỉnh sửa → Thiết bị & Jig để nhập dữ liệu.':button.disabled?'Chọn công đoạn và Jig hoặc nhập tên Jig mới.':'';
-
 }
 async function chooseExcel(file){
  if(!file)return;
@@ -127,7 +161,7 @@ async function chooseExcel(file){
   if(!mayApply())return;
   const current=model(),key=(current._remote?.versionId||current.name+'::'+current.version);
   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
-  const extracted=extract(workbook);
+  const extracted=extract(workbook,current.name);
   if(!extracted.length){alert('Đã đọc Process Map nhưng chưa tìm thấy thông số áp lực gắn với công đoạn.');return}
   const items=proposals(extracted,current.processes||[]);
   pending={key,filename:file.name,file,items,stations:current.processes||[]};
@@ -144,12 +178,12 @@ async function apply(){
  const targets=new Map();
  for(const p of ready){
   if(!current.processes.includes(p.station)||(p.jig&&!getJigs(p.station).includes(p.jig))){alert('Danh sách công đoạn hoặc Jig đã thay đổi. Hãy tải lại Process Map.');return}
-  const key=p.jig||p.station;
+  const key=p.jig||p.station.id+'::'+p.newJig.trim().toUpperCase();
   if(targets.has(key)){alert('Có nhiều dòng W.I cùng chọn một Jig. Hãy rà soát lại lựa chọn trước khi lưu.');return}
   targets.set(key,p);
  }
- const count=ready.filter(p=>p.jig?.spec!==p.spec).length;
- if(!count){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
+ const count=ready.filter(p=>p.newJig?.trim()||p.jig?.spec!==p.spec).length;
+ if(!count&&!ready.some(p=>p.newJig?.trim())){if(pending.file)await saveProcessMapOriginal(current,pending.file);$id('wiSpecPreviewDialog').close();return}
  if(!confirm(`Cập nhật thông số áp lực cho ${count} Jig trên ${current.name} · ${current.version}? Thông số cũ của những Jig này sẽ được thay thế.`))return;
  if(pending.file)await saveProcessMapOriginal(current,pending.file);
  if(!mayApply())return;
@@ -228,5 +262,5 @@ function init(){
  sync();new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-globalThis.ISTWiSpecSync={extract,pressure,scoreMatch,proposals,processMapPrefix};
+globalThis.ISTWiSpecSync={extract,pressure,scoreMatch,proposals,processMapPrefix,candidatesFor,jigSuggestions};
 })();
