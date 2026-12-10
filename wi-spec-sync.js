@@ -117,7 +117,7 @@ function renderPreview(){
  const box=$id('wiSpecPreviewBody');if(!box||!pending)return;
  const {items,stations}=pending;
  const stats={ready:0,review:0};items.forEach(p=>p.status==='ready'?stats.ready++:stats.review++);
- $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+items.length+' dòng Jig có thông số · '+stats.ready+' sẵn sàng · '+stats.review+' cần rà soát. Không tự ghi dữ liệu khi chưa xác nhận.';
+ $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+items.length+' dòng Jig có thông số · '+stats.ready+' sẵn sàng · '+stats.review+' cần rà soát. '+(mayApply()?'Kiểm tra và xác nhận để cập nhật.':'Chế độ View: chỉ xem và đối chiếu, không ghi dữ liệu.');
  box.innerHTML=items.map((p,i)=>{
   const stationOptions=stations.map((station,k)=>'<option value="'+k+'" '+(p.station===station?'selected':'')+'>'+enc((k+1)+'. '+station.name)+'</option>').join('');
   const hints=(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('');
@@ -157,10 +157,8 @@ function updateApply(){
 }
 async function chooseExcel(file){
  if(!file)return;
- if(!mayApply()){alert('Chọn Chỉnh sửa → Thiết bị & Jig trước khi tải Process Map lên.');return}
  try{
   await globalThis.ISTAssets?.excel();
-  if(!mayApply())return;
   const current=model(),key=(current._remote?.versionId||current.name+'::'+current.version);
   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
   const extracted=extract(workbook,current.name);
@@ -243,23 +241,23 @@ async function downloadEquipmentTemplate(){
 function init(){
  const btn=$id('wiSpecImportBtn'),file=$id('wiSpecFile'),dlg=$id('wiSpecPreviewDialog');
  if(!btn||!file||!dlg)return;
- btn.onclick=()=>{if(mayApply())file.click()};
+ btn.onclick=()=>file.click();
  file.onchange=()=>{const f=file.files?.[0];file.value='';chooseExcel(f)};
  const template=$id('jigXlsxTemplateBtn'),processUpload=$id('jigXlsxImportBtn'),processFile=$id('jigXlsxFile');
  if(template)template.onclick=downloadEquipmentTemplate;
  const originalButton=$id('processMapOriginalDownloadBtn');
  if(originalButton)originalButton.onclick=async()=>{originalButton.disabled=true;try{await downloadProcessMapOriginal()}catch(error){alert(error.message)}finally{originalButton.disabled=false}};
  if(processUpload&&processFile){
-  processUpload.onclick=()=>{if(mayApply())processFile.click()};
+  processUpload.onclick=()=>processFile.click();
   processFile.onchange=()=>{const f=processFile.files?.[0];processFile.value='';chooseExcel(f)};
  }
  $id('wiSpecCancel').onclick=()=>dlg.close();
  $id('wiSpecApply').onclick=()=>apply().catch(error=>alert('Chưa cập nhật Process Map: '+error.message));
  const sync=()=>{
   const allowed=typeof canEditEquipment==='function'&&canEditEquipment();
-  btn.hidden=!allowed;
-  if(processUpload)processUpload.hidden=!allowed;
-  if(dlg.open&&!allowed){dlg.close();pending=null;}
+  btn.hidden=false;
+  if(processUpload)processUpload.hidden=false;
+  if(dlg.open&&pending)updateApply();
  };
  sync();new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
 }
