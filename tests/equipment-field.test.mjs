@@ -61,13 +61,26 @@ test('compact table has one row per LOB process and retains both Jig names witho
  assert.match(html,/ATTACH JIG/);assert.match(html,/PRESS JIG/);assert.match(html,/LEGACY TESTER/);
  assert.match(html,/tabindex="0"/);assert.match(html,/title="Áp lực:/);
  assert.equal(JSON.stringify(current),before);
- assert.doesNotMatch(eq.compactTableMarkup([{station:{id:'<x>',name:'<svg onload=evil>',jigs:[]},no:1,state:{key:'empty',label:'<script>'}}]),/<svg|<script>/);
+ assert.doesNotMatch(eq.compactTableMarkup([{station:{id:'<x>',name:'<svg onload=evil>',jigs:[]},no:1,state:{key:'empty',label:'<script>'}}]),/<svg onload=|<script>/);
 });
 test('overview sizing fits all 32 rows in the available desktop space with legible lower limits',()=>{
  for(const height of [640,720,820]){
   const size=eq.overviewSizing(height,32);
-  assert.ok(size.rowHeight*32+28<=height);
-  assert.ok(size.fontSize>=11&&size.fontSize<=13);
+  assert.ok(size.rowHeight*32+34<=height);
+  assert.ok(size.fontSize>=11&&size.fontSize<=14);
  }
  assert.equal(eq.overviewSizing(300,200).rowHeight,18);
+});
+
+test('overview fit respects the clipped workspace bottom and excludes the auto-height table wrapper',()=>{
+ const source=code.slice(code.indexOf(' function fitOverview(){'),code.indexOf(' function openStationDetails('));
+ const properties={};
+ const root={id:'root',clientHeight:1000,style:{overflowY:'hidden'},getBoundingClientRect:()=>({bottom:1000}),parentElement:null};
+ const workspace={id:'jigView',clientHeight:780,style:{overflowY:'auto'},getBoundingClientRect:()=>({bottom:850}),parentElement:root};
+ const wrapper={id:'equipmentFieldCards',clientHeight:800,style:{overflowY:'auto'},getBoundingClientRect:()=>({bottom:1000}),parentElement:workspace};
+ const table={getBoundingClientRect:()=>({top:200}),parentElement:wrapper,tBodies:[{rows:Array(32)}],style:{setProperty:(key,value)=>properties[key]=value}};
+ const sandbox=vm.createContext({$:()=>({querySelector:()=>table}),view:'field',innerHeight:1000,getComputedStyle:node=>node.style,overviewSizing:eq.overviewSizing});
+ vm.runInContext(source+';fitOverview();',sandbox);
+ assert.equal(properties['--eq-row-height'],'18px');
+ assert.equal(properties['--eq-table-font'],'13px');
 });
