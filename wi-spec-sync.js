@@ -57,7 +57,7 @@ function extract(workbook,targetModel=''){
    if(!spec)continue;
    const jigName=jigColumn>=0?cell(row[jigColumn]):'';
    const originalProcess=stageColumn>=0?cell(row[stageColumn]):'';
-   const stationName=groupName||originalProcess||jigName;
+   const stationName=groupName||jigName||originalProcess;
    if(!stationName||!jigName||/^(?:[-—]|수작업)$/i.test(jigName))continue;
    out.push({sheet:name,row:i+1,stationName,jigName,originalProcess,spec});
   }
@@ -67,11 +67,12 @@ function extract(workbook,targetModel=''){
 function candidatesFor(item,stations){
  return stations.map(station=>{
   const jigs=getJigs(station)||[];
-  const nameScore=Math.max(scoreMatch(item.stationName,station.name),scoreMatch(item.originalProcess||'',station.name));
-  const jigScore=Math.max(0,...jigs.map(j=>scoreMatch(item.jigName,j.name||j.eqType||'')));
+  const inconsistentPositions=numbers(item.stationName)&&numbers(station.name)&&numbers(item.stationName)!==numbers(station.name);
+  const nameScore=inconsistentPositions?0:Math.max(scoreMatch(item.stationName,station.name),scoreMatch(item.originalProcess||'',station.name));
+  const jigScore=inconsistentPositions?0:Math.max(0,...jigs.map(j=>scoreMatch(item.jigName||item.stationName,j.name||j.eqType||'')));
   const raw=norm(item.stationName).split(' ').filter(t=>t.length>2&&!['TAPE','GAN','PRESS','JIG','ATTACH'].includes(t));
   const lob=norm(station.name).split(' ');
-  const tokenScore=raw.length?Math.round(raw.filter(t=>lob.includes(t)).length/raw.length*90):0;
+  const tokenScore=inconsistentPositions?0:raw.length?Math.round(raw.filter(t=>lob.includes(t)).length/raw.length*90):0;
   const score=Math.max(nameScore,tokenScore,jigScore>=90?Math.max(85,jigScore):0);
   return{station,score,jigScore};
  }).filter(c=>c.score>=45).sort((a,b)=>b.score-a.score).slice(0,5);
@@ -85,7 +86,7 @@ function selectStation(p,station){
  if(!station){p.status='unmatched';return}
  const suggestions=jigSuggestions(p),top=suggestions[0],second=suggestions[1];
  if(top&&top.score>=90&&(!second||top.score-second.score>=10)){p.jig=top.jig;p.status='ready'}
- else if(!suggestions.length){p.newJig=p.jigName;p.status='ready'}
+ else if(!suggestions.length){p.newJig=p.jigName||p.stationName;p.status='ready'}
  else{p.status='select-jig'}
 }
 function proposals(rows,stations){
@@ -93,16 +94,17 @@ function proposals(rows,stations){
   const hits=candidatesFor(item,stations),p={...item,status:'unmatched',station:null,jig:null,candidates:hits};
   const top=hits[0],second=hits[1];
   // Only auto-assign a station when confidence is high and unambiguous.
-  if(top&&top.score>=90&&(!second||top.score-second.score>=12))selectStation(p,top.station);
+  if(top&&top.score>=85&&(!second||top.score-second.score>=10))selectStation(p,top.station);
   else p.status=hits.length?'ambiguous':'unmatched';
   return p;
  });
  // Do not mark two different Jigs on the same LOB station as duplicates.
  // Conflicting records for the same exact Jig require manual review.
  const used=new Map();
- for(const p of list)if(p.status==='ready'&&p.jig){
-  if(used.has(p.jig)){p.status='duplicate';used.get(p.jig).status='duplicate'}
-  else used.set(p.jig,p);
+ for(const p of list)if(p.status==='ready'&&p.station){
+  const target=p.jig||p.station.id+'::'+String(p.newJig||'').trim().toUpperCase();
+  if(used.has(target)){p.status='duplicate';used.get(target).status='duplicate'}
+  else used.set(target,p);
  }
  return list;
 }
