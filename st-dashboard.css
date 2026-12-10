@@ -152,3 +152,13 @@
 #stInfoView #stDashboardTotals .stdash-gap-net{background:#edf4ff;border:1px solid #d3e1fa}
 #stInfoView #stDashboardTotals .stdash-gap-net strong.positive{color:#225ba5!important}
 @media(max-width:700px){#stInfoView #stDashboardTotals{grid-template-columns:1fr}}
+
+/* Restore the six summary cards used before the dashboard redesign. */
+#stInfoView #stDashboardTotals[hidden]{display:none}
+#stInfoView .st-summary-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;max-width:none;margin:0 0 14px;padding:0}
+#stInfoView .st-summary-cards article{min-width:0;padding:15px 16px;border:1px solid #d8e5e4;border-radius:12px;background:#fff;box-shadow:0 5px 16px #1538460b}
+#stInfoView .st-summary-cards span{display:block;color:#6b8188;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+#stInfoView .st-summary-cards b{display:block;margin-top:6px;color:#0e3d49;font-size:24px;overflow-wrap:anywhere}
+#stInfoView .st-summary-cards small{display:block;color:#7e9298;font-size:10px}
+@media(max-width:1100px){#stInfoView .st-summary-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){#stInfoView .st-summary-cards{grid-template-columns:repeat(2,minmax(0,1fr))}#stInfoView .st-summary-cards article{padding:12px}#stInfoView .st-summary-cards b{font-size:20px}}
