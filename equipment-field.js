@@ -36,7 +36,8 @@
  }
  function compactTableMarkup(rows){
   const cell=(value,klass='')=>'<td class="'+klass+'"><div title="'+escape(value)+'">'+escape(value)+'</div></td>';
-  return '<table class="eq-compact-table"><colgroup><col class="eq-col-no"><col class="eq-col-process"><col class="eq-col-jig"><col class="eq-col-spec"><col class="eq-col-status"></colgroup><thead><tr><th>No.</th><th>Công đoạn LOB</th><th>Jig / Thiết bị</th><th>Thông số setup</th><th><span class="eq-sr-only">Xem chi tiết</span></th></tr></thead><tbody>'+rows.map(row=>{
+  const noInventory=!rows.some(row=>readJigs(row.station).length);
+  return '<table class="eq-compact-table'+(noInventory?' eq-no-inventory':'')+'"><colgroup><col class="eq-col-no"><col class="eq-col-process"><col class="eq-col-jig"><col class="eq-col-spec"><col class="eq-col-status"></colgroup><thead><tr><th>No.</th><th>Công đoạn LOB</th><th>Jig / Thiết bị</th><th>Thông số setup</th><th><span class="eq-sr-only">Xem chi tiết</span></th></tr></thead><tbody>'+rows.map(row=>{
    const jigs=readJigs(row.station),names=jigs.map(jig=>[jig.eqType||jig.type,jig.name||'Chưa đặt tên'].filter(Boolean).join(' · ')).join(' / '),specs=jigs.map(jig=>jig.spec||'Chưa có thông số').join(' / '),primary=jigs[0],hasSpec=jigs.some(jig=>text(jig.spec).trim());
    const nameCell=primary?'<div class="eq-jig-cell" title="'+escape(names)+'"><span class="eq-kind-chip">'+escape(primary.eqType||primary.type||'JIG')+'</span><span class="eq-jig-primary">'+escape(primary.name||'Chưa đặt tên')+'</span>'+(jigs.length>1?'<span class="eq-more-jigs">+'+(jigs.length-1)+' Jig</span>':'')+'</div>':'<div class="eq-muted">Chưa khai báo thiết bị</div>';
    const spec=hasSpec?jigs.find(jig=>text(jig.spec).trim()).spec:primary?'Chưa có thông số':'—';
@@ -45,8 +46,8 @@
   }).join('')+'</tbody></table>';
  }
  function overviewSizing(available,count){
-  const height=Math.max(18,Math.min(34,Math.floor((available-34)/Math.max(1,count))));
-  return{rowHeight:height,fontSize:Math.max(12,Math.min(14,height-5))};
+  const height=Math.max(17,Math.min(34,Math.floor((available-34)/Math.max(1,count))));
+  return{rowHeight:height,fontSize:Math.max(13,Math.min(14,height-5))};
  }
  function printDocument(current,rows,photos=new Map(),date=new Date()){
   const counts=summary(current),stamp=date.toLocaleString('vi-VN',{timeZone:'Asia/Bangkok',hour12:false}),version=current.version||'—';
@@ -129,7 +130,8 @@
   const table=$('equipmentFieldCards')?.querySelector('table');if(!table||view!=='field')return;
   let bottom=innerHeight;
   for(let parent=table.parentElement;parent;parent=parent.parentElement){if(parent.id==='equipmentFieldCards')continue;const style=getComputedStyle(parent);if(['auto','scroll','hidden','clip'].includes(style.overflowY)&&parent.clientHeight>0)bottom=Math.min(bottom,parent.getBoundingClientRect().bottom)}
-  const size=overviewSizing(bottom-table.getBoundingClientRect().top-14,table.tBodies[0].rows.length);
+  const available=Math.max(120,bottom-table.getBoundingClientRect().top-14),size=overviewSizing(available,table.tBodies[0].rows.length);
+  table.parentElement.style.maxHeight=available+'px';
   table.style.setProperty('--eq-row-height',size.rowHeight+'px');table.style.setProperty('--eq-table-font',size.fontSize+'px');
  }
  function openStationDetails(station){

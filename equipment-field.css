@@ -128,3 +128,19 @@
 .eq-detail-navigation .btn{border:1px solid #e1e8f1;border-radius:7px;padding:7px 11px;font-size:12px;color:#6482a6;background:#fff;cursor:pointer}.eq-detail-navigation .btn:disabled{opacity:.35;cursor:default}
 @media(max-width:1150px){#jigView.equipment-field-view .eq-context-row{gap:12px}#jigView.equipment-field-view .eq-summary{gap:10px}#jigView.equipment-field-view .eq-summary .eq-stat-muted{display:none}#jigView.equipment-field-view .jig-model-controls{gap:10px}#jigView.equipment-field-view .eq-toolbar .eq-search{min-width:180px}.eq-visible-count{display:none}.eq-compact-table td{padding-left:8px;padding-right:8px}}
 @media(max-width:768px){#jigView.equipment-field-view{padding:12px 10px}#jigView.equipment-field-view .process-view-head{gap:10px;flex-wrap:wrap}#jigView.equipment-field-view .process-view-head h1{font-size:19px}#jigView.equipment-field-view .process-view-head p{font-size:11px}#jigView.equipment-field-view .eq-context-row{align-items:stretch;flex-direction:column;padding:10px;gap:10px}#jigView.equipment-field-view .jig-model-controls{flex-wrap:wrap;justify-content:space-between;gap:8px}#jigView.equipment-field-view .jig-model-controls label{width:100%;justify-content:space-between}#jigView.equipment-field-view .jig-model-controls select{flex:1}#jigView.equipment-field-view .eq-summary{display:flex!important;justify-content:flex-start}#jigView.equipment-field-view .eq-toolbar{flex-wrap:wrap}#jigView.equipment-field-view .eq-toolbar .eq-search{max-width:none;width:100%;flex:auto}#jigView.equipment-field-view .eq-view-switch{margin-left:auto}.eq-compact-table{min-width:860px}.eq-station-dialog{padding:14px;max-width:96vw}.eq-detail-heading{margin-bottom:12px}.eq-station-dialog .eq-station-head{padding:12px}.eq-detail-navigation{gap:8px}.eq-detail-navigation .btn{font-size:11px;padding:7px}}
+
+/* Full process names: allocate space to the content, wrap only when needed. */
+.eq-compact-table .eq-col-no{width:42px}
+.eq-compact-table .eq-col-process{width:44%}
+.eq-compact-table .eq-col-jig{width:31%}
+.eq-compact-table .eq-col-status{width:64px}
+.eq-compact-table.eq-no-inventory .eq-col-process{width:60%}
+.eq-compact-table.eq-no-inventory .eq-col-jig{width:18%}
+.eq-compact-table .eq-process-cell{vertical-align:middle;padding:0 12px}
+.eq-compact-table .eq-process-cell>div{display:flex;align-items:center;height:auto;min-height:calc(var(--eq-row-height,26px) - 1px);line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;padding:0}
+#equipmentFieldCards{overflow:auto;scrollbar-width:thin;scrollbar-color:#c7d5e6 #f8fafc}
+.eq-compact-table th{position:sticky;top:0;z-index:2}
+.eq-compact-table tbody tr:last-child td{border-bottom:0}
+.eq-compact-table .eq-process-cell{color:#28445f;font-weight:600}
+.eq-compact-table.eq-no-inventory .eq-muted{color:#8493a4}
+@media(max-width:768px){.eq-compact-table .eq-process-cell{padding-left:8px;padding-right:8px}}
