@@ -116,47 +116,70 @@ function mayApply(){
 function renderPreview(){
  const box=$id('wiSpecPreviewBody');if(!box||!pending)return;
  const {items,stations}=pending;
- const stats={ready:0,review:0};items.forEach(p=>p.status==='ready'?stats.ready++:stats.review++);
- $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+items.length+' dòng Jig có thông số · '+stats.ready+' sẵn sàng · '+stats.review+' cần rà soát. '+(mayApply()?'Kiểm tra và xác nhận để cập nhật.':'Chế độ View: chỉ xem và đối chiếu, không ghi dữ liệu.');
- box.innerHTML=items.map((p,i)=>{
-  const stationOptions=stations.map((station,k)=>'<option value="'+k+'" '+(p.station===station?'selected':'')+'>'+enc((k+1)+'. '+station.name)+'</option>').join('');
-  const hints=(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('');
-  const stationChoice='<select data-station-choice="'+i+'" aria-label="Chọn vị trí công đoạn LOB"><option value="">-- Chọn công đoạn LOB --</option>'+stationOptions+'</select>'+(p.status!=='ready'?'<div class="wi-match-hints">'+hints+'</div>':'');
-  const suggestions=jigSuggestions(p);
-  const jigOptions=suggestions.map(({jig,index,score})=>'<option value="'+index+'" '+(p.jig===jig?'selected':'')+'>'+enc(jig.name||jig.eqType||'Jig '+(index+1))+(score?' · '+score+'%':'')+'</option>').join('');
-  const selectedNew=p.newJig!==undefined;
-  const newFromLob=selectedNew&&p.newJig===p.station?.name;
-  const choice=p.station?'<select data-jig-choice="'+i+'" aria-label="Jig của công đoạn"><option value="">-- Chọn Jig --</option>'+jigOptions+'<option value="new-lob" '+(newFromLob?'selected':'')+'>＋ Dùng tên công đoạn LOB</option><option value="new" '+(selectedNew&&!newFromLob?'selected':'')+'>＋ Tên Jig từ WI / nhập thủ công</option></select>'+(selectedNew?'<input data-new-jig="'+i+'" aria-label="Tên Jig mới" placeholder="Tên Jig từ LOB hoặc WI" value="'+enc(p.newJig||'')+'">':''):'<span>Chọn công đoạn trước</span>';
-  const status={ready:'Đã ghép',unmatched:'Chưa khớp',ambiguous:'Cần chọn công đoạn',duplicate:'Trùng Jig, kiểm tra', 'select-jig':'Cần chọn Jig','no-jig':'Nhập tên Jig'}[p.status]||p.status;
-  return '<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.stationName)+'</strong><small class="wi-source-jig">Jig WI: '+enc(p.jigName)+'</small><small class="wi-source-jig">'+enc(p.originalProcess||'')+'</small></td><td>'+stationChoice+'</td><td>'+enc(p.spec)+'</td><td>'+choice+'</td><td>'+enc(status)+'</td></tr>';
- }).join('');
+ const ready=items.filter(p=>p.status==='ready').length,unassigned=items.filter(p=>!p.station).length;
+ $id('wiSpecPreviewSummary').textContent=pending.filename+' · '+stations.length+' công đoạn LOB · '+items.length+' Jig từ W.I · '+ready+' đã ghép · '+unassigned+' chưa gán.'+(mayApply()?' Rà soát rồi xác nhận lưu.':' Chế độ View chỉ đối chiếu, không ghi dữ liệu.');
+ const stationDropdown=(chosen,attr,i)=>'<select '+attr+'="'+i+'" aria-label="Chọn công đoạn LOB"><option value="">-- Chọn công đoạn LOB --</option>'+stations.map((st,k)=>'<option value="'+k+'" '+(st===chosen?'selected':'')+'>'+enc((k+1)+'. '+st.name)+'</option>').join('')+'</select>';
+ const sourceOptions=(station,index)=>{
+  const used=new Set(items.filter(p=>p.station===station).map(p=>items.indexOf(p)));
+  return '<select data-lob-add="'+index+'" aria-label="Chọn Jig từ WI"><option value="">＋ Chọn Jig từ WI để gán công đoạn</option>'+items.map((p,k)=>used.has(k)?'':'<option value="'+k+'">'+enc(p.jigName||p.stationName)+' · '+enc(p.spec||'')+'</option>').join('')+'</select>';
+ };
+ const targetPicker=(p,i)=>{
+  const jigs=jigSuggestions(p),selectedNew=p.newJig!==undefined;
+  const existing=jigs.map(({jig,index})=>'<option value="'+index+'" '+(p.jig===jig?'selected':'')+'>'+enc(jig.name||jig.eqType||'Jig '+(index+1))+'</option>').join('');
+  return '<select data-jig-choice="'+i+'" aria-label="Chọn Jig nhận thông số"><option value="">-- Chọn Jig nhận --</option>'+existing+'<option value="new-lob" '+(selectedNew&&p.newJig===p.station.name?'selected':'')+'>＋ Tên theo công đoạn LOB</option><option value="new" '+(selectedNew&&p.newJig!==p.station.name?'selected':'')+'>＋ Tên Jig từ W.I / nhập mới</option></select>'+(selectedNew?'<input data-new-jig="'+i+'" aria-label="Tên Jig mới" value="'+enc(p.newJig||'')+'">':'');
+ };
+ const result=[];
+ for(let k=0;k<stations.length;k++){
+  const station=stations[k],linked=items.map((p,i)=>({p,i})).filter(x=>x.p.station===station);
+  result.push('<tr class="wi-lob-station"><td>'+(k+1)+'</td><td><strong>'+enc(station.name)+'</strong><small class="wi-source-jig">'+linked.length+' Jig đang ghép · '+(getJigs(station)||[]).length+' Jig đã lưu</small></td><td colspan="3">'+sourceOptions(station,k)+'</td><td>LOB</td></tr>');
+  for(const {p,i} of linked)result.push('<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.jigName||p.stationName)+'</strong><small class="wi-source-jig">Từ WI: '+enc(p.originalProcess||p.stationName)+'</small></td><td>'+targetPicker(p,i)+'</td><td><input data-spec-edit="'+i+'" aria-label="Thông số Jig / máy" value="'+enc(p.spec||'')+'"></td><td><button type="button" data-unassign="'+i+'" class="wi-match-suggestion">Đổi công đoạn</button></td><td>'+enc(p.status==='ready'?'Sẵn sàng':p.status==='duplicate'?'Trùng Jig':p.status==='select-jig'?'Chọn Jig':'Cần rà soát')+'</td></tr>');
+ }
+ const missing=items.map((p,i)=>({p,i})).filter(x=>!x.p.station);
+ if(missing.length){
+  result.push('<tr class="wi-lob-station"><td>—</td><td><strong>Jig WI chưa ghép công đoạn LOB</strong></td><td colspan="4">Chọn công đoạn để chuyển Jig vào đúng vị trí LOB.</td></tr>');
+  for(const {p,i} of missing)result.push('<tr data-review-status="unmatched"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.jigName||p.stationName)+'</strong><small class="wi-source-jig">'+enc(p.stationName)+'</small></td><td>'+stationDropdown(null,'data-station-choice',i)+'</td><td>'+enc(p.spec)+'</td><td>'+(p.candidates||[]).map(({station,score})=>'<button type="button" class="wi-match-suggestion" data-station-hint="'+i+'" data-station-index="'+stations.indexOf(station)+'">'+enc(station.name)+' ('+score+'%)</button>').join('')+'</td><td>Chưa ghép</td></tr>');
+ }
+ box.innerHTML=result.join('');
+ box.querySelectorAll('[data-lob-add]').forEach(el=>el.onchange=()=>{
+  if(el.value==='')return;
+  const p=items[Number(el.value)],station=stations[Number(el.dataset.lobAdd)];
+  selectStation(p,station);renderPreview();
+ });
  box.querySelectorAll('[data-station-choice]').forEach(el=>el.onchange=()=>{
   const p=items[Number(el.dataset.stationChoice)];
-  selectStation(p,el.value===''?null:stations[Number(el.value)]);
-  renderPreview();
+  selectStation(p,el.value===''?null:stations[Number(el.value)]);renderPreview();
  });
  box.querySelectorAll('[data-station-hint]').forEach(el=>el.onclick=()=>{
-  const p=items[Number(el.dataset.stationHint)];
-  selectStation(p,stations[Number(el.dataset.stationIndex)]);
-  renderPreview();
+  selectStation(items[Number(el.dataset.stationHint)],stations[Number(el.dataset.stationIndex)]);renderPreview();
+ });
+ box.querySelectorAll('[data-unassign]').forEach(el=>el.onclick=()=>{
+  selectStation(items[Number(el.dataset.unassign)],null);renderPreview();
  });
  box.querySelectorAll('[data-jig-choice]').forEach(el=>el.onchange=()=>{
   const p=items[Number(el.dataset.jigChoice)];
   if(el.value==='new'||el.value==='new-lob'){
-   p.jig=null;p.newJig=el.value==='new-lob'?p.station.name:(p.jigName||p.stationName||'');p.status=p.newJig.trim()?'ready':'no-jig'
+   p.jig=null;p.newJig=el.value==='new-lob'?p.station.name:(p.jigName||p.stationName||'');
+   p.status=p.newJig.trim()?'ready':'no-jig';
+  }else{
+   delete p.newJig;p.jig=el.value===''?null:getJigs(p.station)[Number(el.value)];
+   p.status=p.jig?'ready':'select-jig';
   }
-  else {delete p.newJig;p.jig=el.value===''?null:getJigs(p.station)[Number(el.value)];p.status=p.jig?'ready':'select-jig'}
   renderPreview();
  });
  box.querySelectorAll('[data-new-jig]').forEach(el=>el.oninput=()=>{
-  const p=items[Number(el.dataset.newJig)];p.newJig=el.value;p.status=el.value.trim()?'ready':'no-jig';updateApply();
+  const p=items[Number(el.dataset.newJig)];p.newJig=el.value;
+  p.status=el.value.trim()?'ready':'no-jig';updateApply();
+ });
+ box.querySelectorAll('[data-spec-edit]').forEach(el=>el.oninput=()=>{
+  const p=items[Number(el.dataset.specEdit)];p.spec=el.value;updateApply();
  });
  updateApply();
 }
 function updateApply(){
- const button=$id('wiSpecApply');
- button.disabled=!(mayApply()&&pending.items.some(p=>p.status==='ready'));
- button.title=!mayApply()?'Chọn Chỉnh sửa → Thiết bị & Jig để nhập dữ liệu.':button.disabled?'Chọn công đoạn và Jig hoặc nhập tên Jig mới.':'';
+ const button=$id('wiSpecApply');if(!button||!pending)return;
+ const ready=pending.items.filter(p=>p.status==='ready'&&p.station&&(p.jig||p.newJig?.trim())&&p.spec?.trim()&&p.spec?.trim());
+ button.disabled=!(mayApply()&&ready.length);
+ button.title=!mayApply()?'Chuyển sang Chỉnh sửa Thiết bị & Jig để lưu.':button.disabled?'Chọn Jig nhận và thông số máy trước khi lưu.':'';
 }
 async function chooseExcel(file){
  if(!file)return;
