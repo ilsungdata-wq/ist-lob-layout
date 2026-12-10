@@ -793,3 +793,13 @@ body.viewer-mode #jigView #jigXlsxTemplateBtn,body.viewer-mode #jigView #process
 body .shape-summary-help,body.viewer-mode .shape-summary-help{display:none!important;visibility:hidden!important}
 .layout-print-process-option{grid-column:1/-1!important;display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:9px!important;font-size:13px!important;line-height:1.4!important}
 .layout-print-process-option input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:#105c94}
+
+/* Process Map to LOB/Jig matching review (Dec 2026). */
+.wi-spec-dialog .wi-match-hints{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;max-width:320px}
+.wi-spec-dialog .wi-match-suggestion{font:inherit;font-size:11px;background:#edf5ff;color:#174b80;border:1px solid #c4d9ef;padding:5px 7px;border-radius:7px;cursor:pointer;text-align:left}
+.wi-spec-dialog .wi-match-suggestion:hover{background:#dbeaff}
+.wi-spec-dialog .wi-source-jig{display:block;color:#425c71;font-size:11px;margin-top:5px;white-space:normal;overflow-wrap:anywhere}
+.wi-spec-dialog [data-review-status="ready"]{background:#f3fbf5}
+.wi-spec-dialog [data-review-status="ambiguous"],.wi-spec-dialog [data-review-status="duplicate"]{background:#fffaf0}
+.wi-spec-dialog [data-station-choice],.wi-spec-dialog [data-jig-choice]{max-width:320px;width:100%;min-width:180px}
+.wi-spec-dialog [data-new-jig]{display:block;margin-top:6px;width:100%}
