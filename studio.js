@@ -91,6 +91,23 @@ function duplicateSelectedObject(){copySelectedObject();pasteLayoutObject()}
 function snapSelectedObject(){const o=selectedLayoutObject();if(!o)return;snapshot();saveObjectPosition(o,Math.round(o.x/10)*10,Math.round(o.y/10)*10,o.rotation||0);renderEquipmentDiagram();scheduleSave();toast('Đã căn theo lưới 10 px')}
 function deleteSelectedObject(){const o=selectedLayoutObject();if(!o?.isExtra)return;snapshot();model().layoutExtras=(model().layoutExtras||[]).filter(item=>item.id!==o.key);selectedObjectUid='';renderAll();scheduleSave();toast('Đã xóa bản sao khỏi layout')}
 function reorderProcessesByLayout(){const rows=model().processes,objects=physicalObjects(),point=new Map();for(const o of objects){if(!o.station||o.isExtra||!['table','machine','welder'].includes(o.kind)||point.has(o.station.id))continue;point.set(o.station.id,{x:o.x,y:o.y})}rows.sort((a,b)=>{const ai=norm(a.name)==='IQC',bi=norm(b.name)==='IQC';if(ai!==bi)return ai?-1:1;const pa=point.get(a.id)||{x:0,y:9999},pb=point.get(b.id)||{x:0,y:9999};return Math.round(pa.y/90)-Math.round(pb.y/90)||pa.x-pb.x});ensureIqcFirst()}
+const JIG_SPEC_PRESET_KEY='ist-jig-setup-spec-presets-v1';
+const JIG_SPEC_DEFAULTS=['Áp lực: 5,5 ± 0,5 kgf/㎠'];
+function jigSpecPresets(){
+  let saved=[];
+  try{const parsed=JSON.parse(localStorage.getItem(JIG_SPEC_PRESET_KEY)||'[]');if(Array.isArray(parsed))saved=parsed.filter(x=>typeof x==='string')}catch(error){console.warn('Chưa đọc được mẫu thông số máy',error)}
+  return [...new Set([...JIG_SPEC_DEFAULTS,...saved,...(model()?.processes||[]).flatMap(st=>getJigs(st).map(jig=>jig.spec||'')).filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].slice(0,100);
+}
+function saveJigSpecPreset(spec){
+  const value=String(spec||'').trim();
+  if(!value)return false;
+  try{
+    const presets=JSON.parse(localStorage.getItem(JIG_SPEC_PRESET_KEY)||'[]');
+    const next=[...(Array.isArray(presets)?presets.filter(x=>typeof x==='string'):[]),value];
+    localStorage.setItem(JIG_SPEC_PRESET_KEY,JSON.stringify([...new Set(next)].slice(-100)));
+    return true;
+  }catch(error){console.warn('Không thể lưu mẫu thông số trên trình duyệt',error);return false}
+}
 function renderJigInventory(){
   if(!$('jigInventoryBody'))return;
   const stations=model().processes||[];
@@ -108,12 +125,13 @@ function renderJigInventory(){
   let ordinal=0;
   $('jigInventoryBody').innerHTML=stations.map((station,index)=>{
     const items=getJigs(station);
-    const heading='<tr class="jig-lob-station-row" data-station="'+esc(station.id)+'"><td>'+esc(String(station.stt||index+1))+'</td><td colspan="2"><strong>'+esc(station.name)+'</strong><small>'+items.length+' thiết bị / Jig</small></td><td colspan="4">'+(!items.length?'<span class="jig-no-equipment">Chưa khai báo Jig</span>':'')+'</td><td>'+(editable?'<button type="button" class="btn jig-add-at-station" data-station="'+esc(station.id)+'">＋ Thêm Jig</button>':'')+'</td></tr>';
+    const heading='<tr class="jig-lob-station-row" data-station="'+esc(station.id)+'"><td>'+esc(String(station.stt||index+1))+'</td><td colspan="2"><strong>'+esc(station.name)+'</strong><small>'+items.length+' thiết bị / Jig</small></td><td colspan="5">'+(!items.length?'<span class="jig-no-equipment">Chưa khai báo Jig</span>':'')+'</td></tr>';
     const details=items.map(jig=>{
       const id=jig.id||(jig.id='j-'+Date.now()+'-'+(++ordinal));
-      return '<tr class="jig-lob-detail-row" data-station="'+esc(station.id)+'" data-jig="'+esc(id)+'"><td></td><td>'+esc(String(station.stt||index+1))+'</td><td>'+esc(station.name)+'</td><td>'+(editable?'<select class="inventory-jig-type">'+equipmentOptions(jig)+'</select>':esc(typeValue(jig)))+'</td><td>'+field('inventory-jig-name',jig.name,'Nhập tên Jig / Jig Press')+'</td><td>'+(editable?'<textarea class="inventory-jig-spec" rows="2" placeholder="Thông số máy / setup">'+esc(jig.spec||'')+'</textarea>':'<div class="jig-spec-display">'+esc(jig.spec||'—')+'</div>')+'</td><td>'+field('inventory-jig-version',jig.version,'Version')+'</td><td>'+(editable?'<input class="inventory-jig-setup" type="number" min="0" step="0.1" value="'+(Number(jig.setup)||0)+'">':esc(String(jig.setup||'—')))+'</td></tr>';
+      return '<tr class="jig-lob-detail-row" data-station="'+esc(station.id)+'" data-jig="'+esc(id)+'"><td></td><td>'+esc(String(station.stt||index+1))+'</td><td>'+esc(station.name)+'</td><td>'+(editable?'<select class="inventory-jig-type">'+equipmentOptions(jig)+'</select>':esc(typeValue(jig)))+'</td><td>'+field('inventory-jig-name',jig.name,'Nhập tên Jig / Jig Press')+'</td><td>'+(editable?'<div class="jig-spec-editor"><select class="inventory-jig-spec-select" aria-label="Chọn nhanh thông số máy"><option value="">Chọn nhanh thông số máy…</option>'+jigSpecPresets().map((v,k)=>'<option value="'+k+'" '+(v===jig.spec?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select><textarea class="inventory-jig-spec" rows="2" placeholder="Nhập / chỉnh thông số máy">'+esc(jig.spec||'')+'</textarea><button class="jig-spec-save-preset" type="button" title="Lưu thông số vừa nhập để chọn nhanh ở các Jig khác">＋ Lưu mẫu thông số</button></div>':'<div class="jig-spec-display">'+esc(jig.spec||'—')+'</div>')+'</td><td>'+field('inventory-jig-version',jig.version,'Version')+'</td><td>'+(editable?'<input class="inventory-jig-setup" type="number" min="0" step="0.1" value="'+(Number(jig.setup)||0)+'">':esc(String(jig.setup||'—')))+'</td></tr>';
     }).join('');
-    return heading+details;
+    const addRow=editable?'<tr class="jig-lob-add-row" data-station="'+esc(station.id)+'"><td colspan="8"><button type="button" class="btn jig-add-at-station" data-station="'+esc(station.id)+'">＋ Thêm Jig vào công đoạn</button></td></tr>':'';
+    return heading+details+addRow;
   }).join('')||'<tr><td colspan="8">Chưa có công đoạn trong LOB của phiên bản này.</td></tr>';
   $('jigInventoryBody').querySelectorAll('.jig-add-at-station').forEach(button=>button.onclick=()=>{
     if(!canEditEquipment())return;
@@ -139,6 +157,20 @@ function renderJigInventory(){
     [['name','inventory-jig-name'],['spec','inventory-jig-spec'],['version','inventory-jig-version']].forEach(([key,klass])=>row.querySelector('.'+klass)?.addEventListener('change',e=>{
       if(!canEditEquipment())return;snapshot();jig[key]=e.target.value.trim();refresh();
     }));
+    row.querySelector('.inventory-jig-spec-select')?.addEventListener('change',e=>{
+      if(!canEditEquipment()||e.target.value==='')return;
+      const picked=jigSpecPresets()[Number(e.target.value)];
+      if(!picked)return;
+      snapshot();jig.spec=picked;refresh();
+    });
+    row.querySelector('.jig-spec-save-preset')?.addEventListener('click',()=>{
+      if(!canEditEquipment())return;
+      const textarea=row.querySelector('.inventory-jig-spec'),value=textarea?.value.trim();
+      if(!value)return toast('Nhập thông số máy trước khi lưu mẫu.');
+      if(value!==String(jig.spec||'')){snapshot();jig.spec=value;scheduleSave()}
+      if(saveJigSpecPreset(value)){renderJigInventory();toast('Đã lưu mẫu thông số máy để chọn nhanh.')}
+      else toast('Không lưu được mẫu trên trình duyệt.');
+    });
     row.querySelector('.inventory-jig-setup')?.addEventListener('change',e=>{
       if(!canEditEquipment())return;snapshot();jig.setup=Math.max(0,+e.target.value||0);refresh();
     });
