@@ -813,3 +813,6 @@ body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImp
 .wi-spec-dialog [data-spec-edit]{min-width:180px;width:100%;padding:8px;border:1px solid #b9cde0;border-radius:6px}
 .wi-spec-dialog [data-jig-choice]{min-width:180px;max-width:100%}
 .wi-spec-dialog .wi-lob-station strong{font-size:13px}
+
+.wi-spec-dialog [data-source-jig-name]{width:100%;min-width:190px;max-width:340px;padding:7px 9px;border:1px solid #a7c1d8;border-radius:6px;font-weight:600;color:#15354c;background:#fff}
+.wi-spec-dialog [data-source-jig-name]:focus{outline:2px solid #3986c4;outline-offset:1px}
