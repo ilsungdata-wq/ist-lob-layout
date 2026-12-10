@@ -34,6 +34,17 @@
   const {station,no,state}=row,items=readJigs(station);
   return '<article class="eq-station" data-eq-station="'+escape(station.id)+'"><header class="eq-station-head"><span class="eq-number">'+escape(no)+'</span><div><h2>'+escape(station.name||'Chưa có tên công đoạn')+'</h2><p>'+items.length+' Jig / thiết bị'+(station.isActive===false?' · Công đoạn đã tắt':'')+'</p></div><span class="eq-status eq-status-'+state.key+'">'+escape(state.label)+'</span></header>'+items.map((jig,index)=>jigMarkup(jig,{...options,index,photo:options.photos?.get(jig.photoAsset?.path)||jig.photoData||''})).join('')+(!items.length?'<div class="eq-empty-station">Chưa khai báo Jig / thiết bị cho công đoạn này.</div>':'')+(options.editable?'<footer class="eq-station-actions"><button type="button" class="eq-link" data-eq-add>＋ Thêm Jig / Thiết bị</button></footer>':'')+'</article>';
  }
+ function compactTableMarkup(rows){
+  const cell=(value,klass='')=>'<td class="'+klass+'"><div title="'+escape(value)+'">'+escape(value)+'</div></td>';
+  return '<table class="eq-compact-table"><colgroup><col class="eq-col-no"><col class="eq-col-process"><col class="eq-col-jig"><col class="eq-col-spec"><col class="eq-col-status"></colgroup><thead><tr><th>STT</th><th>CÔNG ĐOẠN LOB</th><th>JIG / THIẾT BỊ</th><th>THÔNG SỐ SETUP</th><th>Thông tin</th></tr></thead><tbody>'+rows.map(row=>{
+   const jigs=readJigs(row.station),names=jigs.map(jig=>[jig.eqType||jig.type,jig.name||'Chưa đặt tên'].filter(Boolean).join(' · ')).join(' / ')||'Chưa khai báo',specs=jigs.map(jig=>jig.spec||'Chưa khai báo').join(' / ')||'—';
+   return '<tr data-eq-station="'+escape(row.station.id)+'" tabindex="0" aria-label="Xem setup công đoạn '+escape(row.no)+' '+escape(row.station.name)+'">'+cell(row.no,'eq-no-cell')+cell(row.station.name,'eq-process-cell')+cell(names)+cell(specs,'eq-spec-cell')+'<td><div><span class="eq-table-status '+(row.state.key==='specified'?'has-info':'needs-info')+'" title="'+escape(row.state.label)+'">'+(row.state.key==='specified'?'Đã nhập':'Cần bổ sung')+'</span></div></td></tr>';
+  }).join('')+'</tbody></table>';
+ }
+ function overviewSizing(available,count){
+  const height=Math.max(18,Math.min(28,Math.floor((available-28)/Math.max(1,count))));
+  return{rowHeight:height,fontSize:Math.max(11,Math.min(13,height-6))};
+ }
  function printDocument(current,rows,photos=new Map(),date=new Date()){
   const counts=summary(current),stamp=date.toLocaleString('vi-VN',{timeZone:'Asia/Bangkok',hour12:false}),version=current.version||'—';
   const blocks=rows.map(row=>{
@@ -48,7 +59,7 @@
  }
  const printStyles=`
  @page{size:A4 landscape;margin:10mm;@bottom-left{content:"IL-SUNG TECH · Setup Jig & Thiết bị";font:8pt Arial;color:#52677b}@bottom-right{content:"Trang " counter(page) " / " counter(pages);font:8pt Arial;color:#52677b}}*{box-sizing:border-box}body{margin:0;color:#172d40;font-family:Arial,sans-serif;font-size:11pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-layout{width:100%;border-collapse:collapse;table-layout:fixed}.print-layout>thead{display:table-header-group}.print-layout>thead>tr>td,.print-layout>tbody>tr>td{padding:0;border:0}.print-header{display:flex;justify-content:space-between;align-items:center;padding:0 0 4mm;border-bottom:2px solid #193a54;margin-bottom:3mm}.print-header b{font-size:11pt;letter-spacing:.8px}.print-header h1{font-size:18pt;margin:1mm 0}.print-header p{margin:1mm 0}.print-meta{text-align:right;font-size:9pt}.print-notice{font-size:9pt;margin:0 0 4mm}.print-station{margin-bottom:4mm}.print-item{border:1px solid #9daebd;break-inside:avoid-page;page-break-inside:avoid;margin-bottom:2mm}.print-station-head{display:flex;justify-content:space-between;gap:5mm;background:#e8eff5;border-bottom:1px solid #9daebd;padding:2mm 3mm}.print-station-head b{font-size:12pt}.print-station-head span{font-size:9pt}.print-item-grid{display:grid;grid-template-columns:30% 42% 18% 10%;min-height:25mm}.print-item-grid>div{padding:3mm;border-right:1px solid #c0ccd6;min-width:0;overflow-wrap:anywhere}.print-item-grid>div:last-child{border-right:0}.print-label{display:block;font-size:8pt;letter-spacing:.5px;color:#42596c;margin-bottom:1mm}.print-item h2{font-size:12pt;margin:0 0 2mm}.print-item p{margin:1mm 0;font-size:10pt}.print-spec>div{font-weight:700;font-size:13pt;white-space:pre-wrap;overflow-wrap:anywhere}.print-spec p{white-space:pre-wrap}.print-photo{display:flex;align-items:center;justify-content:center;font-size:9pt;color:#42596c}.print-photo img{max-width:100%;max-height:29mm;object-fit:contain}.print-check{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2mm;font-size:9pt}.check-box{width:5mm;height:5mm;border:1.5px solid #172d40}.print-signatures{display:grid;grid-template-columns:1fr 1fr;gap:8mm;border-top:1px solid #9daebd;padding-top:4mm;margin-top:6mm;break-inside:avoid}img{break-inside:avoid}@media screen{body{max-width:277mm;margin:8mm auto;background:#fff}}`;
- const api={status,stationsFor,summary,photoSource,stationMarkup,printDocument,printStyles};
+ const api={status,stationsFor,summary,photoSource,stationMarkup,compactTableMarkup,overviewSizing,printDocument,printStyles};
  root.ISTEquipmentField=api;
  if(typeof document==='undefined')return;
  let view='field',query='',filter='all',currentDocument=null,editor=null;
@@ -61,7 +72,7 @@
   host.classList.add('equipment-field-view');
   const original=host.querySelector('.process-table-wrap');original.id='equipmentInventoryWrap';
   const toolbar=document.createElement('div');toolbar.id='equipmentFieldToolbar';toolbar.className='eq-toolbar';
-  toolbar.innerHTML='<label class="eq-search"><span>Tìm công đoạn / Jig / thông số</span><input id="eqFieldSearch" type="search" placeholder="Ví dụ: 11, C-CLIP, áp lực…"></label><label><span>Hiển thị</span><select id="eqFieldFilter"><option value="all">Tất cả công đoạn</option><option value="missing">Cần bổ sung thông tin</option><option value="empty">Chưa khai báo thiết bị</option><option value="specified">Đã nhập tên & thông số</option></select></label><div class="eq-view-switch" role="group" aria-label="Chế độ Thiết bị & Jig"><button type="button" data-eq-view="field">Hướng dẫn setup</button><button type="button" data-eq-view="inventory">Bảng nhập nhanh</button></div>';
+  toolbar.innerHTML='<label class="eq-search"><span>Tìm công đoạn / Jig / thông số</span><input id="eqFieldSearch" type="search" placeholder="Tìm công đoạn / Jig / thông số…"></label><label><span>Hiển thị</span><select id="eqFieldFilter"><option value="all">Tất cả công đoạn</option><option value="missing">Cần bổ sung thông tin</option><option value="empty">Chưa khai báo thiết bị</option><option value="specified">Đã nhập tên & thông số</option></select></label><div class="eq-view-switch" role="group" aria-label="Chế độ Thiết bị & Jig"><button type="button" data-eq-view="field">Xem toàn bộ</button><button type="button" data-eq-view="inventory">Bảng nhập nhanh</button></div>';
   original.before(toolbar);
   const cards=document.createElement('div');cards.id='equipmentFieldCards';original.before(cards);
   toolbar.querySelector('input').oninput=e=>{query=e.target.value;renderField()};
@@ -75,7 +86,7 @@
   const actions=document.createElement('div');actions.className='eq-head-actions';print.before(actions);actions.appendChild(print);
   if($('jigSaveBtn'))actions.prepend($('jigSaveBtn'));
   const files=host.querySelector('.tab-file-actions');
-  if(files){const docs=document.createElement('details');docs.className='eq-documents';docs.innerHTML='<summary>Tài liệu & nhập dữ liệu</summary>';files.before(docs);docs.appendChild(files)}
+  if(files){const docs=document.createElement('details');docs.className='eq-documents';docs.innerHTML='<summary>Tài liệu & nhập dữ liệu</summary>';files.before(docs);docs.appendChild(files);docs.addEventListener('toggle',()=>requestAnimationFrame(fitOverview))}
   const info=host.querySelector('.process-view-head p');if(info)info.textContent='Tất cả công đoạn theo thứ tự LOB. Đối chiếu Jig, thông số và ảnh nhận biết để setup tại chuyền.';
   const eyebrow=host.querySelector('.eyebrow');if(eyebrow)eyebrow.textContent='EQM · HƯỚNG DẪN TẠI CHUYỀN';
   const oldSummary=$('jigInventorySummary');oldSummary.classList.add('eq-summary');
@@ -87,7 +98,7 @@
   const counts=summary(current),rows=visibleRows(),editable=mayEdit(),field=view==='field';
   $('jigView').dataset.equipmentView=view;
   $('jigViewTitle').textContent='Setup Jig & Thiết bị · '+current.name+' · '+current.version;
-  $('jigInventorySummary').innerHTML='<div><strong>'+counts.total+'</strong><span>Công đoạn LOB</span></div><div><strong>'+counts.jigs+'</strong><span>Jig / Thiết bị</span></div><div><strong>'+counts.missing+'</strong><span>Cần bổ sung thông tin</span></div><p>Hiển thị '+rows.length+'/'+counts.total+' công đoạn · Thông số hiển thị theo phiên bản đang chọn</p>';
+  $('jigInventorySummary').innerHTML='<span><b>'+counts.total+'</b> công đoạn</span><span><b>'+counts.jigs+'</b> Jig / thiết bị</span><span><b>'+counts.missing+'</b> cần bổ sung</span><span class="eq-summary-help">'+rows.length+'/'+counts.total+' dòng · Nhấn công đoạn để xem đủ thông tin & ảnh</span>';
   $('equipmentInventoryWrap').hidden=field;
   $('equipmentFieldCards').hidden=!field;
   $('equipmentFieldToolbar').querySelectorAll('[data-eq-view]').forEach(button=>{const active=button.dataset.eqView===view;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
@@ -96,15 +107,35 @@
   $('jigInventoryBody').querySelectorAll('tr[data-station]').forEach(row=>row.hidden=!ids.has(row.dataset.station));
   if($('mobileEquipmentPanel'))$('mobileEquipmentPanel').hidden=true;
   if(!field)return;
-  $('equipmentFieldCards').innerHTML=rows.map(row=>stationMarkup(row,{editable,photos:photoURLs()})).join('')||'<div class="eq-no-results">Không có công đoạn phù hợp. Hãy đổi từ khóa hoặc bộ lọc.</div>';
-  $('equipmentFieldCards').querySelectorAll('[data-eq-station]').forEach(card=>{
-   const station=current.processes.find(item=>String(item.id)===card.dataset.eqStation);
-   card.querySelector('[data-eq-add]')?.addEventListener('click',()=>openEditor(station));
-   card.querySelectorAll('[data-eq-edit]').forEach(button=>button.onclick=()=>openEditor(station,Number(button.dataset.eqEdit)));
-   card.querySelectorAll('.eq-photo-open').forEach(button=>button.onclick=()=>openPhoto(button.querySelector('img')));
+  $('equipmentFieldCards').innerHTML=rows.length?compactTableMarkup(rows):'<div class="eq-no-results">Không có công đoạn phù hợp. Hãy đổi từ khóa hoặc bộ lọc.</div>';
+  $('equipmentFieldCards').querySelectorAll('tr[data-eq-station]').forEach(row=>{
+   const station=current.processes.find(item=>String(item.id)===row.dataset.eqStation);
+   row.onclick=()=>openStationDetails(station);
+   row.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openStationDetails(station)}};
   });
+  requestAnimationFrame(fitOverview);
   loadPhotos(current,rows);
  }
+ function fitOverview(){
+  const table=$('equipmentFieldCards')?.querySelector('table');if(!table||view!=='field')return;
+  const size=overviewSizing(innerHeight-table.getBoundingClientRect().top-12,table.tBodies[0].rows.length);
+  table.style.setProperty('--eq-row-height',size.rowHeight+'px');table.style.setProperty('--eq-table-font',size.fontSize+'px');
+ }
+ function openStationDetails(station){
+  if(!station)return;
+  let dialog=$('eqStationDetailDialog');
+  if(!dialog){dialog=document.createElement('dialog');dialog.id='eqStationDetailDialog';dialog.className='eq-station-dialog';dialog.innerHTML='<div class="eq-detail-heading"><b>CHI TIẾT SETUP</b><button class="btn" type="button" data-eq-close-detail>Đóng ×</button></div><div id="eqStationDetailContent"></div>';document.body.appendChild(dialog);dialog.querySelector('[data-eq-close-detail]').onclick=()=>dialog.close()}
+  const current=model(),row=stationsFor(current).find(item=>item.station===station);if(!row)return;
+  const content=$('eqStationDetailContent');content.innerHTML=stationMarkup(row,{editable:mayEdit(),photos:photoURLs()});
+  content.querySelector('[data-eq-add]')?.addEventListener('click',()=>{dialog.close();openEditor(station)});
+  content.querySelectorAll('[data-eq-edit]').forEach(button=>button.onclick=()=>{dialog.close();openEditor(station,Number(button.dataset.eqEdit))});
+  content.querySelectorAll('.eq-photo-open').forEach(button=>button.onclick=()=>openPhoto(button.querySelector('img')));
+  if(!dialog.open)dialog.showModal();
+  loadPhotos(current,[row]).then(()=>{if(dialog.open&&model()===current&&content.querySelector('[data-eq-station]')?.dataset.eqStation===String(station.id)){
+   content.querySelectorAll('.eq-photo').forEach((box,index)=>{const jig=readJigs(station)[index],url=photoURLs().get(jig?.photoAsset?.path);if(url){box.innerHTML='<button type="button" class="eq-photo-open"><img src="'+escape(url)+'" alt="Ảnh nhận biết '+escape(jig.name)+'"></button>';box.querySelector('button').onclick=()=>openPhoto(box.querySelector('img'))}})
+  }});
+ }
+ addEventListener('resize',()=>requestAnimationFrame(fitOverview));
  async function loadPhotos(current,rows){
   if(!persistenceBridge?.getAssetUrl)return;
   const paths=[...new Set(rows.flatMap(row=>readJigs(row.station).map(jig=>jig.photoAsset?.path).filter(Boolean)))];

@@ -54,3 +54,20 @@ test('untrusted names, specs and image paths cannot inject markup in cards or pr
  assert.equal(eq.photoSource('data:image/svg+xml;base64,abcd'),'');
  assert.equal(eq.photoSource('https://example.com/image.jpg'),'https://example.com/image.jpg');
 });
+
+test('compact table has one row per LOB process and retains both Jig names without changing data',()=>{
+ const before=JSON.stringify(current),rows=eq.stationsFor(current),html=eq.compactTableMarkup(rows);
+ assert.equal((html.match(/data-eq-station=/g)||[]).length,4);
+ assert.match(html,/ATTACH JIG/);assert.match(html,/PRESS JIG/);assert.match(html,/LEGACY TESTER/);
+ assert.match(html,/tabindex="0"/);assert.match(html,/title="Áp lực:/);
+ assert.equal(JSON.stringify(current),before);
+ assert.doesNotMatch(eq.compactTableMarkup([{station:{id:'<x>',name:'<svg onload=evil>',jigs:[]},no:1,state:{key:'empty',label:'<script>'}}]),/<svg|<script>/);
+});
+test('overview sizing fits all 32 rows in the available desktop space with legible lower limits',()=>{
+ for(const height of [640,720,820]){
+  const size=eq.overviewSizing(height,32);
+  assert.ok(size.rowHeight*32+28<=height);
+  assert.ok(size.fontSize>=11&&size.fontSize<=13);
+ }
+ assert.equal(eq.overviewSizing(300,200).rowHeight,18);
+});
