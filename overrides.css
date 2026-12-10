@@ -816,3 +816,15 @@ body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImp
 
 .wi-spec-dialog [data-source-jig-name]{width:100%;min-width:190px;max-width:340px;padding:7px 9px;border:1px solid #a7c1d8;border-radius:6px;font-weight:600;color:#15354c;background:#fff}
 .wi-spec-dialog [data-source-jig-name]:focus{outline:2px solid #3986c4;outline-offset:1px}
+
+/* LOB-first manual Equipment/Jig inventory. All processes shown, even without assigned Jig. */
+#jigView .jig-add-bar[hidden]{display:none!important}
+#jigView .jig-lob-station-row{background:#e8f1f8;color:#133e5a}
+#jigView .jig-lob-station-row td{border-top:2px solid #c6d9e9;padding:11px 10px;vertical-align:middle}
+#jigView .jig-lob-station-row strong{font-size:13px;overflow-wrap:anywhere}
+#jigView .jig-lob-station-row small{display:block;font-size:11px;color:#526b7a;font-weight:400;margin-top:3px}
+#jigView .jig-lob-station-row .jig-add-at-station{white-space:nowrap;min-width:92px}
+#jigView .jig-lob-detail-row td{background:#fff;vertical-align:top}
+#jigView .jig-lob-detail-row .inventory-jig-name{min-width:160px;width:100%}
+#jigView .jig-no-equipment{font-size:12px;color:#718392}
+@media(max-width:760px){#jigView .jig-lob-station-row td{padding:9px 6px}#jigView .jig-lob-detail-row .inventory-jig-name{min-width:140px}}
