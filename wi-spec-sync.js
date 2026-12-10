@@ -125,7 +125,8 @@ function renderPreview(){
   const suggestions=jigSuggestions(p);
   const jigOptions=suggestions.map(({jig,index,score})=>'<option value="'+index+'" '+(p.jig===jig?'selected':'')+'>'+enc(jig.name||jig.eqType||'Jig '+(index+1))+(score?' · '+score+'%':'')+'</option>').join('');
   const selectedNew=p.newJig!==undefined;
-  const choice=p.station?'<select data-jig-choice="'+i+'" aria-label="Jig của công đoạn"><option value="">-- Chọn Jig --</option>'+jigOptions+'<option value="new" '+(selectedNew?'selected':'')+'>＋ Nhập tên Jig mới</option></select>'+(selectedNew?'<input data-new-jig="'+i+'" aria-label="Tên Jig mới" placeholder="Tên Jig từ WI" value="'+enc(p.newJig||'')+'">':''):'<span>Chọn công đoạn trước</span>';
+  const newFromLob=selectedNew&&p.newJig===p.station?.name;
+  const choice=p.station?'<select data-jig-choice="'+i+'" aria-label="Jig của công đoạn"><option value="">-- Chọn Jig --</option>'+jigOptions+'<option value="new-lob" '+(newFromLob?'selected':'')+'>＋ Dùng tên công đoạn LOB</option><option value="new" '+(selectedNew&&!newFromLob?'selected':'')+'>＋ Tên Jig từ WI / nhập thủ công</option></select>'+(selectedNew?'<input data-new-jig="'+i+'" aria-label="Tên Jig mới" placeholder="Tên Jig từ LOB hoặc WI" value="'+enc(p.newJig||'')+'">':''):'<span>Chọn công đoạn trước</span>';
   const status={ready:'Đã ghép',unmatched:'Chưa khớp',ambiguous:'Cần chọn công đoạn',duplicate:'Trùng Jig, kiểm tra', 'select-jig':'Cần chọn Jig','no-jig':'Nhập tên Jig'}[p.status]||p.status;
   return '<tr data-review-status="'+enc(p.status)+'"><td>'+enc(p.sheet)+' · '+p.row+'</td><td><strong>'+enc(p.stationName)+'</strong><small class="wi-source-jig">Jig WI: '+enc(p.jigName)+'</small><small class="wi-source-jig">'+enc(p.originalProcess||'')+'</small></td><td>'+stationChoice+'</td><td>'+enc(p.spec)+'</td><td>'+choice+'</td><td>'+enc(status)+'</td></tr>';
  }).join('');
@@ -141,7 +142,9 @@ function renderPreview(){
  });
  box.querySelectorAll('[data-jig-choice]').forEach(el=>el.onchange=()=>{
   const p=items[Number(el.dataset.jigChoice)];
-  if(el.value==='new'){p.jig=null;p.newJig=p.jigName;p.status=p.newJig.trim()?'ready':'no-jig'}
+  if(el.value==='new'||el.value==='new-lob'){
+   p.jig=null;p.newJig=el.value==='new-lob'?p.station.name:(p.jigName||p.stationName||'');p.status=p.newJig.trim()?'ready':'no-jig'
+  }
   else {delete p.newJig;p.jig=el.value===''?null:getJigs(p.station)[Number(el.value)];p.status=p.jig?'ready':'select-jig'}
   renderPreview();
  });
