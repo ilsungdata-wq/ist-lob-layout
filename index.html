@@ -10,7 +10,7 @@
   <meta name="description" content="Môi trường chỉnh sửa layout dây chuyền, T/T, nhân lực và chỉ số LOB.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d2633'/%3E%3Cpath d='M14 42h36M18 33h8v9h-8zm10-12h8v21h-8zm10 6h8v15h-8z' fill='%2334d399'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css?v=20261009-load-v8">
-<link rel="stylesheet" href="./overrides.css?v=20261210-viewer-process-map-upload-v2">
+<link rel="stylesheet" href="./overrides.css?v=20261210-lob-first-jig-spec-v4">
   <link rel="stylesheet" href="./st-info.css?v=20261106-lob-compact-v7">
   <style id="print-button-contrast-fix">
     /* Critical topbar styling, independent of external stylesheet cache. */
@@ -346,8 +346,8 @@
   <dialog id="importPreviewDialog" class="import-conflict-dialog"><div class="import-conflict-content import-preview-content"><span class="eyebrow">SCAN → PREVIEW → CONFIRM</span><h2>Xác nhận dữ liệu Excel</h2><p>Chọn các sheet cần nhập, kiểm tra Model, số công đoạn và cảnh báo trước khi ghi vào Supabase.</p><div class="conflict-preview-wrap"><table class="conflict-preview import-preview-table"><thead><tr><th>Nhập</th><th>Sheet nguồn</th><th>Model đề xuất</th><th>Process / MP</th><th>Layout</th><th>Cảnh báo</th></tr></thead><tbody id="importPreviewBody"></tbody></table></div><label>Model đã tồn tại<select id="importDestinationMode"><option value="new">Tạo Version mới (khuyến nghị)</option><option value="draft">Import vào Draft đang chọn</option></select></label><div class="dialog-actions"><button id="cancelImportPreviewBtn" class="btn cancel-btn" type="button" data-i18n="cancel">Hủy</button><button id="confirmImportPreviewBtn" class="btn primary" type="button" data-i18n="excelImport">Nhập Excel</button></div></div></dialog>
   <dialog id="wiSpecPreviewDialog" class="wi-spec-dialog">
    <div class="wi-spec-shell">
-    <header><h2>Đối chiếu Process Map ↔ LOB ↔ Jig</h2><p id="wiSpecPreviewSummary"></p><p>Tên công đoạn được gợi ý từ LOB. Khi chưa chắc chắn, chọn đúng vị trí công đoạn và Jig tương ứng. Không tự thay đổi dữ liệu trước khi bạn xác nhận.</p></header>
-    <div class="wi-spec-scroller"><table><thead><tr><th>Sheet · Dòng</th><th>Công đoạn trong W.I</th><th>Công đoạn LOB</th><th>Thông số nhận diện</th><th>Jig nhận cập nhật</th><th>Trạng thái</th></tr></thead><tbody id="wiSpecPreviewBody"></tbody></table></div>
+    <header><h2>Đối chiếu Process Map ↔ LOB ↔ Jig</h2><p id="wiSpecPreviewSummary"></p><p>Danh sách công đoạn lấy từ LOB. Trong từng công đoạn, chọn Jig từ WI, Jig Press/Attach và chỉnh thông số máy. Chỉ lưu sau khi xác nhận.</p></header>
+    <div class="wi-spec-scroller"><table><thead><tr><th>STT / WI</th><th>Công đoạn LOB / Jig WI</th><th>Jig nhận cập nhật</th><th>Thông số máy / setup</th><th>Thao tác</th><th>Trạng thái</th></tr></thead><tbody id="wiSpecPreviewBody"></tbody></table></div>
     <footer><button class="btn" type="button" id="wiSpecCancel">Hủy</button><button class="btn primary" type="button" id="wiSpecApply" disabled>Xác nhận cập nhật</button></footer>
    </div>
   </dialog>
@@ -373,7 +373,7 @@
   <script src="./app.js?v=20261210-viewer-process-map-upload-v2"></script>
   <script src="./mobile-ux.js?v=20261117-mobile-fit-content-v1"></script>
   <script src="./viewer-print-ux.js?v=20261118-two-print-sources-v3"></script>
-  <script src="./wi-spec-sync.js?v=20261210-lob-jig-name-v3"></script>
+  <script src="./wi-spec-sync.js?v=20261210-lob-first-jig-spec-v4"></script>
   <style>
 #stErpDailyDialog{width:min(1440px,96vw);max-width:96vw;border:0;border-radius:14px;padding:24px;color:#12345a;background:#f7f9fc}
 #stErpDailyDialog::backdrop{background:#102a4399}
