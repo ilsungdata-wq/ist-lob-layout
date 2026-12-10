@@ -47,12 +47,15 @@ test('preview is exposed only in the equipment tab',()=>{
  assert.match(source,/scheduleSave\(\)/);
 });
 
-test('Viewer keeps downloads but cannot upload or silently enter editing',()=>{
+test('Viewer can import Process Map for preview and download original, but cannot save',()=>{
  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(html,/id="processMapOriginalDownloadBtn"/);
- assert.match(source,/template\.onclick=downloadEquipmentTemplate/);
- assert.match(source,/processUpload\.onclick=\(\)=>\{if\(mayApply\(\)\)processFile\.click\(\)\}/);
- assert.match(app,/\['jigXlsxImportBtn','wiSpecImportBtn'\]\)if\(\$\(id\)\)\$\(id\)\.hidden=!canEditEquipment\(\)/);
+ assert.match(html,/id="jigXlsxImportBtn"/);
+ assert.match(source,/processUpload\.onclick=\(\)=>processFile\.click\(\)/);
+ assert.match(source,/processUpload\.hidden=false/);
+ assert.match(source,/if\(!mayApply\(\)\)\{alert/);
+ assert.match(source,/button\.disabled=!\(mayApply\(\)/);
+ assert.match(app,/\['jigXlsxImportBtn','wiSpecImportBtn','processMapOriginalDownloadBtn'\]/);
  assert.doesNotMatch(source,/enterEditMode\('equipment'\)/);
 });
 
