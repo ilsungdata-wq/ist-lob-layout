@@ -805,3 +805,11 @@ body .shape-summary-help,body.viewer-mode .shape-summary-help{display:none!impor
 .wi-spec-dialog [data-new-jig]{display:block;margin-top:6px;width:100%}
 
 body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImportBtn{display:inline-flex!important;align-items:center;justify-content:center}
+
+/* LOB-first Process Map review */
+.wi-spec-dialog .wi-lob-station{background:#dce9f4!important;color:#143c5b}
+.wi-spec-dialog .wi-lob-station>td{border-top:2px solid #aac6de;padding:12px 9px}
+.wi-spec-dialog .wi-lob-station [data-lob-add]{width:min(550px,100%);max-width:100%;font-weight:550}
+.wi-spec-dialog [data-spec-edit]{min-width:180px;width:100%;padding:8px;border:1px solid #b9cde0;border-radius:6px}
+.wi-spec-dialog [data-jig-choice]{min-width:180px;max-width:100%}
+.wi-spec-dialog .wi-lob-station strong{font-size:13px}
