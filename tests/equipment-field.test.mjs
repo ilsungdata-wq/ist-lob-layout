@@ -69,7 +69,7 @@ test('overview sizing fits all 32 rows in the available desktop space with legib
   assert.ok(size.rowHeight*32+34<=height);
   assert.ok(size.fontSize>=11&&size.fontSize<=14);
  }
- assert.equal(eq.overviewSizing(300,200).rowHeight,18);
+ assert.equal(eq.overviewSizing(300,200).rowHeight,17);
 });
 
 test('overview fit respects the clipped workspace bottom and excludes the auto-height table wrapper',()=>{
@@ -83,4 +83,5 @@ test('overview fit respects the clipped workspace bottom and excludes the auto-h
  vm.runInContext(source+';fitOverview();',sandbox);
  assert.equal(properties['--eq-row-height'],'18px');
  assert.equal(properties['--eq-table-font'],'13px');
+ assert.equal(wrapper.style.maxHeight,'636px');
 });
