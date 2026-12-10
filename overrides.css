@@ -828,3 +828,12 @@ body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImp
 #jigView .jig-lob-detail-row .inventory-jig-name{min-width:160px;width:100%}
 #jigView .jig-no-equipment{font-size:12px;color:#718392}
 @media(max-width:760px){#jigView .jig-lob-station-row td{padding:9px 6px}#jigView .jig-lob-detail-row .inventory-jig-name{min-width:140px}}
+
+/* Inline Jig entry under each LOB station + reusable machine spec choices */
+#jigView .jig-lob-add-row td{background:#f5f9fc;border-bottom:2px solid #c6d9e9;text-align:right;padding:8px 12px}
+#jigView .jig-lob-add-row .jig-add-at-station{min-width:182px;min-height:34px;white-space:nowrap}
+#jigView .jig-spec-editor{display:flex;flex-direction:column;gap:6px;min-width:190px}
+#jigView .jig-spec-editor .inventory-jig-spec-select{min-width:0;width:100%;height:33px;padding:5px 8px;border:1px solid #bed0df;border-radius:6px;background:#fff;color:#173e58}
+#jigView .jig-spec-editor .inventory-jig-spec{min-width:0;width:100%;resize:vertical}
+#jigView .jig-spec-editor .jig-spec-save-preset{align-self:flex-start;border:1px solid #bad3e5;background:#eef6fb;color:#185475;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer}
+#jigView .jig-spec-editor .jig-spec-save-preset:hover{background:#dceefa}
