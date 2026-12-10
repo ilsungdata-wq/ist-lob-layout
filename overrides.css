@@ -855,3 +855,9 @@ body.viewer-mode #jigView #jigXlsxImportBtn,body.viewer-mode #jigView #wiSpecImp
 .topbar .edit-mode-toggle[aria-checked="true"] b{color:#a7f3d0}
 @media(max-width:768px){.topbar .edit-mode-toggle{min-height:44px;gap:6px;padding:7px 9px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.edit-mode-track,.edit-mode-track>span{transition:none}}
+
+/* Keep the edit switch reachable while the Office Layout workspace is open. */
+body.layout-editing{--edit-header-height:68px}
+body.layout-editing>.topbar{display:flex!important;position:fixed;top:0;right:0;left:0;z-index:100010}
+body.layout-editing .app-shell{margin-top:var(--edit-header-height)!important}
+body.layout-editing .app-shell,body.layout-editing .main,body.layout-editing #overviewView,body.layout-editing #overviewView>.workspace,body.layout-editing .canvas-card,body.layout-editing .shapes-zone,body.layout-editing #professionalEditorShell{height:calc(100dvh - var(--edit-header-height))!important}
