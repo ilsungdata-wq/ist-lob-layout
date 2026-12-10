@@ -98,3 +98,45 @@ test('ready Jig cannot mutate or save from Viewer even for an authorized admin',
  editing=true;await ctx.ISTWiSpecSync.apply();
  assert.equal(station.jigs.length,1);assert.equal(station.jigs[0].name,'PRESS JIG');assert.equal(saved,1);assert.equal(snapshots,1);assert.equal(closed,1);
 });
+
+test('S741 Block 3 Process Map handles merged Vietnamese station and multiple Jig rows',()=>{
+ const workbook={SheetNames:['BOM','S741','S741 Block 3'],Sheets:{
+  BOM:{rows:[['Model','Parent Code'],['S741','GH96-23194A']]},
+  S741:{rows:[['공정명','적용 지그','비고'],['OTHER MODEL','OTHER PRESS JIG','압착력 : 5.5±0.5 Kgf/㎠']]},
+  'S741 Block 3':{rows:[
+   ['No.','공정명',null,null,null,null,null,'적용 지그',null,'비고','Tên công đoạn'],
+   ['1','TAPE SPONGE FINGER SENSOR 부착',null,null,null,null,null,'TAPE SPONGE FINGER SENSOR ATTACH JIG',null,'■ 압착력 : 5.5±0.5 Kgf/㎠','20. Gắn TAPE SPONGE FINGER SENSOR + Water label'],
+   ['', 'WATER SOAK 부착',null,null,null,null,null,'수작업',null,'-',''],
+   ['', 'TAPE SPONGE FINGER SENSOR 압착',null,null,null,null,null,'TAPE SPONGE FINGER SENSOR PRESS JIG',null,'■ 압착력 : 5.5±0.5 Kgf/㎠',''],
+   ['2','RUBBER SPK BTM 부착',null,null,null,null,null,'RUBBER SPK BTM ATTACH JIG',null,'■ 압착력 : 5.5±0.5 Kgf/㎠','21. Gắn/ép RUBBER SPK']
+  ]}
+ }};
+ const found=parser().extract(workbook,'S741 Block 3');
+ assert.equal(found.length,3);
+ assert.equal(found[0].sheet,'S741 Block 3');
+ assert.equal(found[0].stationName,'Gắn TAPE SPONGE FINGER SENSOR + Water label');
+ assert.equal(found[1].stationName,found[0].stationName);
+ assert.equal(found[1].jigName,'TAPE SPONGE FINGER SENSOR PRESS JIG');
+ assert.equal(found[2].stationName,'Gắn/ép RUBBER SPK');
+});
+test('one LOB process may contain different Attach/Press Jigs without duplicate error',()=>{
+ const station={id:'s',name:'TAPE SPONGE FINGER SENSOR',jigs:[
+   {id:'a',name:'TAPE SPONGE FINGER SENSOR ATTACH JIG'},
+   {id:'p',name:'TAPE SPONGE FINGER SENSOR PRESS JIG'}
+ ]};
+ const rows=[
+  {stationName:'TAPE SPONGE FINGER SENSOR',jigName:'TAPE SPONGE FINGER SENSOR ATTACH JIG',spec:'Áp lực: 5,5 ± 0,5 kgf/㎠'},
+  {stationName:'TAPE SPONGE FINGER SENSOR',jigName:'TAPE SPONGE FINGER SENSOR PRESS JIG',spec:'Áp lực: 5,5 ± 0,5 kgf/㎠'}
+ ];
+ const matched=parser([station]).proposals(rows,[station]);
+ assert.equal(matched.length,2);
+ assert.equal(matched[0].status,'ready');assert.equal(matched[1].status,'ready');
+ assert.equal(matched[0].jig.id,'a');assert.equal(matched[1].jig.id,'p');
+});
+test('uncertain station names require manual selection rather than speculative overwrite',()=>{
+ const stations=[{id:'a',name:'TAPE RUBBER PRESS',jigs:[{name:'PRESS JIG'}]},{id:'b',name:'TAPE RUBBER ATTACH',jigs:[{name:'ATTACH JIG'}]}];
+ const row={stationName:'TAPE RUBBER',jigName:'RUBBER JIG',spec:'Áp lực: 5,5 ± 0,5 kgf/㎠'};
+ const result=parser(stations).proposals([row],stations)[0];
+ assert.equal(result.station,null);
+ assert.ok(['ambiguous','unmatched'].includes(result.status));
+});
