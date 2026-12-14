@@ -42,3 +42,35 @@ test('absent source workforce stays unavailable instead of reporting zero',()=>{
  const ws=XLSX.utils.aoa_to_sheet([[1,2,3],['IQC','PRESS','OQC'],[12,13,14],[1,1,2]]);
  assert.equal(x.parseWorkforce(XLSX,ws,'S958'),null);
 });
+
+test('skill markers between process blocks cannot become names with process numbers as T/T',()=>{
+ const ws=XLSX.utils.aoa_to_sheet([
+  [1,2,3,4,''],
+  ['IQC','CLEANING','LASER WELDING','OQC',''],
+  [13,14.82,11.74,13,'T/T Avg.'],
+  [1,1,1,2,'MP'],
+  ['*','*','','*',''],
+  [17,18,19,31,''],
+  ['MAIN VOL KEY FPCB ASSY','WLT TEST','DECO 5G','SIDE KEY ATTACH',''],
+  [13.32,12.24,null,11.98,''],
+  [1,0,0,1,'']
+ ]);
+ const parsed=x.parseLayoutWorksheet(XLSX,ws,'Layout F731 Main');
+ assert.deepEqual(JSON.parse(JSON.stringify(parsed.items.map(i=>[i.no,i.name,i.time,i.mp]))),[
+  [1,'IQC',13,1],[2,'CLEANING',14.82,1],[3,'LASER WELDING',11.74,1],[4,'OQC',13,2],
+  [17,'MAIN VOL KEY FPCB ASSY',13.32,1],[18,'WLT TEST',12.24,0],[19,'DECO 5G',null,0],[31,'SIDE KEY ATTACH',11.98,1]
+ ]);
+ assert.equal(parsed.items.filter(i=>i.name==='*').length,0);
+ assert.equal(new Set(parsed.items.map(i=>i.block)).size,2);
+});
+
+test('symbol-only annotations are excluded while full Vietnamese and marked process names are retained',()=>{
+ const ws=XLSX.utils.aoa_to_sheet([
+  [1,2,3,4,5,6,7,8,''],
+  ['IQC','ÉP BĂNG DÍNH + KIỂM TRA (W89)','★ LASER WELDING','*','★','✓','—','1.2',''],
+  [12,15.08,11.74,17,31,22,20,19,'T/T'],
+  [1,1,0,0,0,0,0,0,'MP']
+ ]);
+ const parsed=x.parseLayoutWorksheet(XLSX,ws,'Layout Test');
+ assert.deepEqual(JSON.parse(JSON.stringify(parsed.items.map(i=>i.name))),['IQC','ÉP BĂNG DÍNH + KIỂM TRA (W89)','★ LASER WELDING']);
+});
