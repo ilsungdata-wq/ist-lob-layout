@@ -47,3 +47,11 @@ test('overview restores GAP increase, decrease and net from previous-price diffe
  assert.match(html,/47\.400\.000 đ/);assert.match(html,/-49\.320\.000 đ/);assert.match(html,/-1\.920\.000 đ/);
  assert.doesNotMatch(html,/GAP so giá khởi điểm mass|GAP giai đoạn mới nhất|Plan sản xuất mass/);
 });
+
+test('business rates use mass Plan and published direct hours only',async()=>{
+ const {businessRows}=await import('../services/st-dashboard.js');
+ const models=buildStDashboardModels(periods,daily,{from:'2026-01-07',to:'2026-01-10'});
+ const [row]=businessRows(models,[{model_name:'F776 Main',direct_mp:30,uph:300}]);
+ assert.equal(row.hours,9000);assert.equal(row.value,25193*90000);
+ assert.equal(row.rate,251930);assert.equal(businessRows(models,[])[0].rate,null);
+});
