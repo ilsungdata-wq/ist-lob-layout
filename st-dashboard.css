@@ -296,3 +296,6 @@ body #stInfoView .st-toolbar .st-search{grid-column:1/-1!important}
 #stInfoView .biz-share i{background:#2563eb;z-index:1}
 #stInfoView .biz-list td:nth-child(7){font-weight:700;color:#174e93}
 #stInfoView .biz-form input{font-weight:650;font-variant-numeric:tabular-nums}
+
+#stInfoView #biz-sim > article > label{display:block;width:240px;max-width:100%}
+#stInfoView #biz-sim > article > label > select{width:100%;min-width:0;box-sizing:border-box}
