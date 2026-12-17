@@ -259,3 +259,33 @@ body #stInfoView .st-toolbar .st-search{grid-column:1/-1!important}
 #stInfoView .biz-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #stInfoView .biz-form input{width:100%;box-sizing:border-box}
 }
+
+#stInfoView .biz-cards article{position:relative;transition:box-shadow .15s}
+#stInfoView .biz-cards article:hover{box-shadow:0 3px 14px #104c9a26}
+#stInfoView .biz-cards article>span{display:block;padding-right:20px}
+#stInfoView .biz .biz-cards article>button{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color:inherit;display:flex;justify-content:flex-end;align-items:flex-start;padding:12px;font:18px system-ui;border-radius:14px}
+#stInfoView .biz-explain{width:min(830px,94vw);max-height:86dvh;padding:0;overflow:auto;border:0;border-radius:16px;color:#17375b;background:white;box-shadow:0 24px 90px #07182e44;margin:auto}
+.biz-explain::backdrop{background:#0d203d80}
+.biz-explain>div{padding:0 20px 20px}
+.biz-explain header{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;position:sticky;top:0;z-index:5;padding:12px 0;border-bottom:1px solid #dce6f0}
+.biz-explain header button{white-space:nowrap}
+#stInfoView .biz .biz-explain p{font-size:14px;line-height:1.6;margin:12px 0;color:#354f69}
+.biz-total{font-size:24px;color:#145abb}
+.biz-math,.biz-warn{background:#eef5ff;border-radius:10px;padding:14px;line-height:1.7}
+.biz-warn{background:#fff3d9}
+.biz-graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:16px 0}
+.biz-graphs section{padding:15px;border:1px solid #d8e3ef;border-radius:12px}
+.biz-graphs h4{font-size:15px;margin:0 0 12px}
+.biz-compare{display:grid;grid-template-columns:110px 1fr 140px;align-items:center;gap:9px;margin:12px 0;font-size:13px}
+.biz-compare strong{text-align:right}
+.biz-compare i{height:15px;position:relative;background:#edf2fa;border-radius:4px}
+.biz-compare b,.biz-compare em{position:absolute;height:100%;background:#8094b0;border-radius:4px}
+.biz-compare em{width:1px;background:#526787}
+.biz-compare+.biz-compare b{background:#1964df}
+.biz-form small{color:#586e84}
+@media(max-width:600px){
+#stInfoView .biz .biz-cards article>button{padding:6px;font-size:16px}
+.biz-compare{grid-template-columns:1fr auto;gap:4px}
+.biz-compare i{grid-row:2;grid-column:1/-1}
+.biz-explain>div{padding:0 10px 12px}
+}

@@ -109,11 +109,11 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  const rows=businessRows(models,metrics,key),sum=f=>rows.reduce((n,r)=>n+f(r),0);
  const total=sum(r=>r.value),hours=sum(r=>r.hours),unknown=sum(r=>r.m.baseUnknownQty);
  const percent=n=>total?(100*n/total).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—';
- const card=(l,v,h)=>`<article><span>${l}</span><strong>${v}</strong><small>${h}</small></article>`;
- const cards=card('Doanh thu Plan Mass',cash(total),num(sum(r=>r.qty))+' EA · Giá > 1.000 đ')+
- card('GAP so giá Mass',signed(sum(r=>r.m.baseGap)),unknown?num(unknown)+' EA chưa xác định GAP':'Theo giá Mass đầu từng mã')+
- card('DT/người/giờ',hours?cash(sum(r=>r.hours?r.value:0)/hours):'—',rows.filter(r=>r.hours).length+'/'+rows.length+' model có Plan và đủ LOB')+
- card('Tỷ trọng lớn nhất',percent(rows[0]?.value||0),total?esc(rows[0].m.model_name):'Chưa có Plan Mass');
+ const card=(l,v,h)=>`<article><span>${l}</span><strong>${v}</strong><small>${h}</small><button type="button" aria-haspopup="dialog" aria-label="Giải thích ${l}">ⓘ</button></article>`;
+ const cards=card('Doanh thu kế hoạch Mass',cash(total),num(sum(r=>r.qty))+' EA · Giá > 1.000 đ')+
+ card('Chênh lệch so giá Mass (GAP)',signed(sum(r=>r.m.baseGap)),unknown?num(unknown)+' EA chưa xác định GAP':'Theo giá Mass đầu từng mã')+
+ card('Doanh thu/người/giờ',hours?cash(sum(r=>r.hours?r.value:0)/hours):'—',rows.filter(r=>r.hours).length+'/'+rows.length+' model có Plan và đủ LOB')+
+ card('Tỷ trọng doanh thu cao nhất',percent(rows[0]?.value||0),total?esc(rows[0].m.model_name):'Chưa có Plan Mass');
  const codes=new Set(models.flatMap(m=>m.source.map(p=>p.parent_code))),series=new Map();
  for(const d of daily){
   const t=d.rd_date;
@@ -138,6 +138,50 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   table(['Model','Plan Mass','Giá TB/EA','Doanh thu Plan','Tỷ trọng','MP SX + QC','UPH','DT/người/h','GAP so Mass'],list.map(({m,i,qty,price,value,mp,uph,rate})=>line([btn(i,m.model_name),num(qty),price==null?'—':cash(price),cash(value),percent(value),mp||'—',uph||'—',rate==null?'—':cash(rate),`<b class="${tone(m.baseGap)}">${signed(m.baseGap)}${m.baseUnknownQty?' *':''}</b>`])).join(''))+(unknown?'<p>* Chỉ cộng phần GAP đã xác định.</p>':'')+'</article>';
  }
  home.innerHTML=`<div class="biz-cards">${cards}</div><div class="biz-pair"><article class="biz-trend"><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · Các kỳ có dữ liệu Mass</p>${chart}<details><summary>Xem số tiền từng kỳ</summary>${table(["Kỳ","Doanh thu Plan"],data.map(([t,v])=>line([esc(t),cash(v)])).join(""))}</details></article><article><h3>GAP so giá Mass</h3><p>Biến động lớn nhất theo giá trị tuyệt đối · đồng</p>${bars}</article></div>${performance(rows)}`;
+ const popup=doc.createElement('dialog');
+ popup.className='biz-explain';popup.setAttribute('aria-labelledby','bizTitle');
+ home.append(popup);
+ popup.onclick=e=>{if(e.target===popup)popup.close()};
+ const periodText=date(filters.from)+' – '+date(filters.to);
+ const headings=['Doanh thu theo kế hoạch','Tăng, giảm so với giá Mass đầu tiên','Doanh thu trên mỗi giờ công','Tỷ trọng doanh thu theo model'];
+ const explanations=[
+  'Nếu sản xuất đủ kế hoạch, giá trị gia công là bao nhiêu? Cộng sản lượng kế hoạch × đơn giá áp dụng của từng mã, từng ngày. Chỉ tính đơn giá trên 1.000 đ/sản phẩm. Đây là giá trị dự kiến, chưa trừ chi phí.',
+  'Mass là giai đoạn sản xuất hàng loạt. Giá Mass gốc là đơn giá đầu tiên trên 1.000 đ của từng mã trong lịch sử ERP. GAP cho biết với cùng sản lượng kế hoạch, doanh thu tăng hay giảm bao nhiêu nếu so với việc giữ nguyên giá gốc.',
+  'Một người tạo ra bao nhiêu doanh thu trong một giờ theo định mức? Lấy tổng doanh thu kế hoạch của các model đủ dữ liệu chia cho tổng giờ công chuẩn. Giờ công = sản lượng kế hoạch × số người sản xuất và QC ÷ sản lượng mỗi giờ. Dùng định mức LOB đã công bố. Đây không phải tiền lương.',
+  'Model nào đóng góp nhiều nhất? Tỷ trọng = doanh thu kế hoạch của model ÷ tổng doanh thu kế hoạch trong bộ lọc × 100%. Tỷ trọng càng cao, tổng doanh thu càng phụ thuộc vào model đó.'
+ ];
+ home.querySelectorAll('.biz-cards button').forEach((button,k)=>button.onclick=()=>{
+  const list=[...rows];
+  if(k===1)list.sort((a,b)=>Math.abs(b.m.baseGap)-Math.abs(a.m.baseGap));
+  if(k===2)list.sort((a,b)=>(b.rate??-1)-(a.rate??-1));
+  const headers=[['Model','Sản lượng','Giá bình quân','Doanh thu'],['Model','Tăng','Giảm','Chênh lệch ròng','Chưa tính (EA)'],['Model','Người','Sản phẩm/giờ','Giờ công','Đồng/giờ công'],['Model','Doanh thu','Tỷ trọng']][k];
+  const detail=list.map(({m,i,qty,value,price,mp,uph,hours,rate})=>line([btn(i,m.model_name),...[
+   [num(qty),price==null?'—':cash(price),cash(value)],
+   [signed(m.baseUp),signed(m.baseDown),m.baseUnknownQty&&m.baseUnknownQty===qty?'—':signed(m.baseGap),num(m.baseUnknownQty)],
+   [mp||'—',uph||'—',hours?num(hours):'—',rate==null?'—':cash(rate)],
+   [cash(value),percent(value)]
+  ][k]])).join('');
+  let extra='';
+  if(k===1){
+   const map=new Map(models.flatMap(m=>m.source.map(p=>[p.parent_code,m])));
+   const example=daily.find(d=>{
+    const m=map.get(d.parent_code);
+    if(!m||d.rd_date<filters.from||d.rd_date>filters.to||!(d.net_price>1000&&d.plan_qty>0))return false;
+    return m.source.some(p=>p.parent_code===d.parent_code&&p.start_date<=d.rd_date&&p.end_date>=d.rd_date&&!p.mixed&&+p.net_price===+d.net_price&&p.mass_base_price>1000&&+p.net_price!==+p.mass_base_price);
+   });
+   extra='<div class="biz-math"><b>GAP = (Giá áp dụng − Giá Mass gốc) × Sản lượng kế hoạch</b><p>Cộng theo từng mã và từng ngày. Khác với tab Phân tích GAP, ở đây mốc so sánh luôn là giá Mass gốc.</p>';
+   if(example){
+    const d=example,m=map.get(d.parent_code),base=m.source.find(p=>p.parent_code===d.parent_code&&p.mass_base_price>1000).mass_base_price;
+    extra+=`<p>Ví dụ ngày ${date(d.rd_date)} · ${esc(m.model_name)} · ${esc(d.parent_code)}</p>(${cash(d.net_price)} − ${cash(base)}) × ${num(d.plan_qty)} sản phẩm = <b>${signed((d.net_price-base)*d.plan_qty)}</b>`;
+   }
+   extra+=`</div><p>Tổng tăng <b class="positive">${signed(sum(r=>r.m.baseUp))}</b> · Tổng giảm <b class="negative">${signed(sum(r=>r.m.baseDown))}</b></p>`;
+   if(unknown)extra+='<p class="biz-warn">'+num(unknown)+' sản phẩm chưa tính vào GAP vì chưa xác định được giá gốc hoặc chưa đối chiếu được một mức giá duy nhất. Xem cột cuối để kiểm tra theo model.</p>';
+  }
+  popup.innerHTML=`<div><header><h3 id="bizTitle">${headings[k]}</h3><button type="button" aria-label="Đóng giải thích">Đóng ×</button></header><p>${periodText} · ${rows.length} model</p><strong class="biz-total">${esc(button.closest('article').querySelector('strong').textContent)}</strong><p>${explanations[k]}</p>${extra}<p>Chọn model để xem lịch sử giá và từng mã.</p>${table(headers,detail)}</div>`;
+  popup.querySelector('header button').onclick=()=>popup.close();
+  popup.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{popup.close();openModel(+b.dataset.open)});
+  popup.showModal();popup.scrollTop=0;
+ });
  rank.innerHTML=performance([...rows].sort((a,b)=>(b.rate??-1)-(a.rate??-1)));
  for(const panel of [home,rank]){
   const selector=panel.querySelector('.biz-list select'),body=panel.querySelector('.biz-list tbody');
@@ -166,18 +210,31 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   }
  });
  const valid=rows.filter(r=>r.price>0);
- sim.innerHTML='<article><h3>Giả lập theo kế hoạch Mass</h3><p>Giá gốc bình quân theo Plan, hiển thị 2 số lẻ và giữ độ chính xác khi tính. Thay đổi chỉ dùng để tính thử, không ghi vào ERP.</p>'+(valid.length?'<select aria-label="Model giả lập">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có Plan Mass.')+'</article>';
+ sim.innerHTML='<article><h3>Nếu thay đổi giá hoặc nhân lực, kết quả sẽ ra sao?</h3><p>Chọn model rồi nhập thử phương án mới. Biểu đồ so sánh với kế hoạch trong kỳ '+periodText+'. Số liệu thử không lưu vào ERP.</p>'+(valid.length?'<label>Model<select aria-label="Model tính thử">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select></label><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có kế hoạch sản xuất hàng loạt trong kỳ.')+'</article>';
  if(!valid.length)return;
  const select=sim.querySelector('select'),form=sim.querySelector('.biz-form'),result=sim.querySelector('.biz-result');
  function reset(){
   const r=valid[select.selectedIndex],base=[r.price,r.mp,r.uph,r.qty];
-  form.innerHTML=['Giá đ/EA','MP trực tiếp','UPH','Plan EA','Chi phí đ/người/h'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" ${i===0?'data-original="'+r.price+'"':''} value="${i===0?Number(r.price.toFixed(2)):base[i]||''}"></label>`).join('')+'<button type="button">Đặt lại</button>';
+  form.innerHTML=['Đơn giá (đ/sản phẩm)','Số người SX + QC','Sản phẩm mỗi giờ','Sản lượng kế hoạch','Chi phí đ/người/giờ'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" placeholder="${i===4?'Không bắt buộc':'Nhập số'}" value="${i===0?Number(r.price.toFixed(2)):base[i]||''}"><small>${i===4?'Áp dụng cho cả hai':'Gốc: '+(base[i]?base[i].toLocaleString('vi-VN',{maximumFractionDigits:2}):'Chưa có')}</small></label>`).join('')+'<button type="button">Đặt lại</button>';
   form.querySelector('button').onclick=reset;
   form.oninput=()=>{
-   const [p,m,u,q,c]=[...form.querySelectorAll('input')].map(e=>e.dataset.original&&e.value===e.defaultValue?Number(e.dataset.original):+e.value);
-   if(!(p>0&&m>0&&u>0&&q>0&&c>=0)){result.textContent='Nhập đủ giá, MP, UPH và Plan dương. Chi phí có thể để trống.';return}
-   const compare=(l,a,b)=>line([l,a==null?'—':cash(a),cash(b),a==null?'—':signed(b-a)]);
-   result.innerHTML=table(['Chỉ tiêu','Gốc','Giả lập','Chênh lệch'],compare('Doanh thu',r.value,p*q)+compare('DT/người/giờ',r.rate,p*u/m)+(c?compare('Chi phí nhân công',r.hours?r.hours*c:null,q*m/u*c)+compare('Sau nhân công',r.hours?r.value-r.hours*c:null,p*q-q*m/u*c):''))+'<p>Chi phí giờ công dùng chung hai phương án. Chưa tính máy, khấu hao và chi phí chung.</p>';
+   const fields=[...form.querySelectorAll('input')];
+   const [p,m,u,q,c]=fields.map((e,i)=>i===0&&e.value===e.defaultValue?r.price:+e.value);
+   if(fields.some(e=>e.validity.badInput)||!(p>0&&m>0&&u>0&&q>0&&c>=0&&Number.isInteger(q)&&Number.isFinite(p*q+p*u/m+q*m/u*(c||1)))){result.textContent='Nhập đơn giá, nhân lực, năng suất và sản lượng dương. Sản lượng phải là số nguyên. Chi phí có thể để trống.';return}
+   const oldCost=r.hours?r.hours*c:null,newCost=q*m/u*c,revenue=p===r.price&&q===r.qty?r.value:p*q;
+   const items=[['Doanh thu kế hoạch',r.value,revenue],['Doanh thu mỗi người trong 1 giờ',r.rate,p*u/m]];
+   if(c)items.push(['Chi phí nhân công',oldCost,newCost,true],['Doanh thu còn lại sau nhân công',oldCost==null?null:r.value-oldCost,revenue-newCost]);
+   const describe=(a,b,cost=false)=>{
+    if(a==null)return 'Thiếu định mức gốc';
+    const d=Math.round(b)-Math.round(a);
+    return d?`<b class="${tone(cost?-d:d)}">${d>0?'Tăng':'Giảm'} ${cash(Math.abs(d))}</b>`:'Không đổi';
+   };
+   const graphs=items.map(([label,a,b,cost])=>{
+    const min=Math.min(0,a??0,b),max=Math.max(0,a??0,b),span=max-min||1,zero=-100*min/span;
+    const bar=(name,v)=>`<div class="biz-compare"><span>${name}</span><i><em style="left:${zero}%"></em>${v==null?'':`<b style="left:${100*(Math.min(0,v)-min)/span}%;width:${100*Math.abs(v)/span}%"></b>`}</i><strong>${v==null?'—':cash(v)}</strong></div>`;
+    return `<section><h4>${label}</h4>${bar('Kế hoạch gốc',a)}${bar('Phương án mới',b)}<div>${describe(a,b,cost)}</div></section>`;
+   }).join('');
+   result.innerHTML=`<div class="biz-math" aria-live="polite"><b>${esc(r.m.model_name)}</b> · Doanh thu: ${describe(r.value,revenue)} · Doanh thu mỗi giờ công: ${describe(r.rate,p*u/m)}${c?' · Sau nhân công: '+describe(oldCost==null?null:r.value-oldCost,revenue-newCost):''}</div><div class="biz-graphs">${graphs}</div><p>Giá gốc là giá bình quân theo sản lượng, hiển thị tối đa 2 số lẻ. Doanh thu = đơn giá × sản lượng. Giảm người hoặc tăng năng suất khi giữ nguyên giá và sản lượng chỉ thay đổi số giờ công cần dùng.</p><p>${c?'Chi phí nhân công = sản lượng ÷ sản phẩm mỗi giờ × số người × chi phí mỗi giờ công. Phần còn lại chưa trừ chi phí máy, khấu hao và chi phí chung.':'Nhập chi phí một giờ công để xem thêm chi phí nhân công và phần doanh thu còn lại.'}</p>`;
   };form.oninput();
  }
  select.onchange=reset;reset();
