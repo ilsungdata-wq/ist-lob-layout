@@ -56,7 +56,7 @@ function renderKpis(rows=catalog){
  const values=[['Net Price Avg',avg('current_price')==null?'—':money.format(avg('current_price'))+' đ'],['Net Price/người Avg',per.length?money.format(mean(per))+' đ/MP':'—'],['S/T Avg',avg('current_st')==null?'—':decimal.format(avg('current_st'))+' phút'],['LOB',lob==null?'—':percent(lob)+'%'],['MP trực tiếp · SX + QC',metrics.length?money.format(metrics.reduce((n,r)=>n+Number(r.direct_mp||0),0))+' người':'—'],['Set / Person',setPerson==null?'—':setPerson.toLocaleString('vi-VN',{maximumFractionDigits:2})+' EA/người/giờ'],['UPH',uph==null?'—':money.format(uph)]];
  $('stKpis').innerHTML=values.map(([label,value])=>'<article><span>'+esc(label)+'</span><b>'+esc(value)+'</b></article>').join('');
 }let stCommittedSearch='';
-function applyFilters(){const q=stCommittedSearch,type=$('stTypeFilter').value,change=$('stChangeFilter').value,models=selectedModels();filtered=catalog.filter(r=>{if(q&&!`${r.product_code} ${r.model_name||''}`.toLowerCase().includes(q))return false;if(models.length&&!models.includes(r.model_name))return false;if(type&&typeLabel(r.product_type)!==type)return false;if(change==='changed'&&Number(r.change_count)<=0)return false;if(change==='baseline'&&Number(r.change_count)>0)return false;if(change==='new-latest'&&!latestSyncNewCodes.has(String(r.product_code).trim().toUpperCase()))return false;return true});renderKpis(filtered);renderModelSummary();const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));page=Math.min(page,pages);$('stResultCount').textContent=`${filtered.length.toLocaleString('vi-VN')} mã · ${pages} trang`;renderTable();renderPager();if(erpHistoryReady&&erpHistoryFilterKey!==JSON.stringify([models,q,type,change])){erpHistoryFilterKey=JSON.stringify([models,q,type,change]);void loadErpModelSummary()}}
+function applyFilters(){updateStWindow();const q=stCommittedSearch,type=$('stTypeFilter').value,change=$('stChangeFilter').value,models=selectedModels();filtered=catalog.filter(r=>{if(q&&!`${r.product_code} ${r.model_name||''}`.toLowerCase().includes(q))return false;if(models.length&&!models.includes(r.model_name))return false;if(type&&typeLabel(r.product_type)!==type)return false;if(change==='changed'&&Number(r.change_count)<=0)return false;if(change==='baseline'&&Number(r.change_count)>0)return false;if(change==='new-latest'&&!latestSyncNewCodes.has(String(r.product_code).trim().toUpperCase()))return false;return true});renderKpis(filtered);renderModelSummary();const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));page=Math.min(page,pages);$('stResultCount').textContent=`${filtered.length.toLocaleString('vi-VN')} mã · ${pages} trang`;renderTable();renderPager();if(erpHistoryReady&&erpHistoryFilterKey!==JSON.stringify([models,q,type,change])){erpHistoryFilterKey=JSON.stringify([models,q,type,change]);void loadErpModelSummary()}}
 function renderTable(){const rows=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);$('stTableHost').innerHTML=rows.length?`<table class="st-table"><thead><tr><th>Parent Code</th><th>Model</th><th>Loại</th><th class="st-money">Net Price</th><th class="st-number">S/T</th><th class="st-number">GAP gần nhất</th><th>Ngày đổi</th></tr></thead><tbody>${rows.map(r=>{const gap=Number(r.latest_gap_st||0),typ=typeLabel(r.product_type),changed=Number(r.change_count)>0;return`<tr data-st-code="${esc(r.product_code)}" class="${r.product_code===selectedCode?'active':''}"><td class="st-code">${esc(r.product_code)}</td><td class="st-model">${esc(r.model_name||'Chưa định danh')}</td><td><span class="st-type ${typ.toLowerCase()}">${typ}</span></td><td class="st-money">${money.format(r.current_price)} ₫</td><td class="st-number">${decimal.format(r.current_st)}</td><td class="st-number st-gap ${gap>0?'up':gap<0?'down':'st-muted'}" title="${changed?'GAP S/T so với lần thay đổi gần nhất':'Chưa thay đổi S/T từ mốc ban đầu'}">${deltaLabel(gap)}</td><td class="st-change-date">${changed?dateLabel(r.last_change_at):'—'}</td></tr>`}).join('')}</tbody></table>`:'<div class="st-loading">Không tìm thấy Parent Code phù hợp.</div>';$('stTableHost').querySelectorAll('[data-st-code]').forEach(r=>r.onclick=()=>selectProduct(r.dataset.stCode))}
 function renderPager(){const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));if(pages<=1){$('stPager').innerHTML='';return}const nums=[1,page-1,page,page+1,pages].filter(n=>n>=1&&n<=pages).filter((n,i,a)=>a.indexOf(n)===i).sort((a,b)=>a-b);let prev=0,parts=[];for(const n of nums){if(prev&&n-prev>1)parts.push('<span>…</span>');parts.push(`<button type="button" data-st-page="${n}" class="${n===page?'active':''}">${n}</button>`);prev=n}$('stPager').innerHTML=`<button type="button" data-st-page="${page-1}" ${page===1?'disabled':''}>‹</button>${parts.join('')}<button type="button" data-st-page="${page+1}" ${page===pages?'disabled':''}>›</button>`;$('stPager').querySelectorAll('[data-st-page]').forEach(b=>b.onclick=()=>{page=Math.max(1,Math.min(pages,+b.dataset.stPage));renderTable();renderPager();$('stTableHost').scrollTo({top:0,behavior:'smooth'})})}
 function chartFilters(){return{from:$('stDateFrom').value||'',to:$('stDateTo').value||'',period:$('stPeriodFilter').value||'month'}}
@@ -203,21 +203,29 @@ function openGate(){const d=$('stViewerPasswordDialog');$('stViewerPassword').va
 async function verifyViewerPassword(event){event.preventDefault();const input=$('stViewerPassword'),error=$('stViewerPasswordError'),button=$('stViewerPasswordForm').querySelector('button[type="submit"]');error.textContent='';button.disabled=true;try{const valid=await rpc('verify_st_view_password',{p_password:input.value});if(!valid){error.textContent='Mật khẩu không đúng.';return}sessionStorage.setItem(VIEW_KEY,'1');$('stViewerPasswordDialog').close();$('stInfoView').hidden=false;await loadCatalog();globalThis.renderLobSummary?.()}catch(error){error.textContent='Không thể xác thực mật khẩu: '+error.message}finally{button.disabled=false}}
 async function openPasswordManager(){const dialog=$('stViewerPasswordManageDialog');if(!dialog)return;$('stViewerPasswordNew').value='';$('stViewerPasswordConfirm').value='';const status=$('stViewerPasswordManageStatus');status.textContent='';try{const result=await rpc('get_st_view_password_status');if(result?.updated_at)status.textContent=`Lần đổi gần nhất: ${dateLabel(result.updated_at)}`}catch(error){status.textContent='Không thể kiểm tra quyền quản lý: '+error.message}dialog.showModal();setTimeout(()=>$('stViewerPasswordNew').focus(),0)}
 async function saveViewerPassword(event){event.preventDefault();const password=$('stViewerPasswordNew').value,confirm=$('stViewerPasswordConfirm').value,status=$('stViewerPasswordManageStatus'),button=$('stViewerPasswordManageSave');status.textContent='';if(password!==confirm){status.textContent='Mật khẩu xác nhận không khớp.';return}button.disabled=true;button.textContent='Đang lưu…';try{await rpc('set_st_view_password',{p_password:password});$('stViewerPasswordManageDialog').close();toastMessage('Đã đổi mật khẩu xem S/T.')}catch(error){status.textContent='Không thể lưu mật khẩu: '+error.message}finally{button.disabled=false;button.textContent='Lưu mật khẩu'}}
-function refreshSelectedChart(){if(erpModelTimelineContext){renderErpModelTimeline(erpModelTimelineContext.rows,$('stErpModelTimelineSelect').value||'all',erpModelTimelineContext.daily);}if(selectedCode)selectProduct(selectedCode);else showModelOverview()}
+function refreshSelectedChart(){updateStWindow();if(erpModelTimelineContext){renderErpModelTimeline(erpModelTimelineContext.rows,$('stErpModelTimelineSelect').value||'all',erpModelTimelineContext.daily);}if(selectedCode)selectProduct(selectedCode);else showModelOverview()}
 function todayIso(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 async function openLaborCostDialog(){$('stLaborCostDate').value=todayIso();$('stLaborCostValue').value='';$('stLaborCostNote').value='';$('stLaborCostStatus').textContent='';try{const rows=await rpc('get_st_labor_cost_history'),current=rows.filter(x=>x.effective_date<=todayIso()).slice(0,4).map(x=>`${x.product_type}: ${money.format(x.labor_cost)} ₫/phút từ ${dateLabel(x.effective_date)}`).join(' · ');$('stLaborCostStatus').textContent=current?`Thiết lập hiện hành: ${current}`:'Chưa có thiết lập Labor cost.'}catch(error){$('stLaborCostStatus').textContent='Không tải được lịch sử Labor cost: '+error.message}$('stLaborCostDialog').showModal()}
 async function applyLaborCost(event){event.preventDefault();const cost=Number($('stLaborCostValue').value),date=$('stLaborCostDate').value,type=$('stLaborCostType').value,note=$('stLaborCostNote').value.trim();if(!Number.isFinite(cost)||cost<=0||!date)return;const button=$('stLaborCostConfirmBtn');button.disabled=true;button.textContent='Đang lưu…';try{const result=await rpc('apply_st_labor_cost',{p_labor_cost:cost,p_effective_date:date,p_product_type:type,p_note:note||null});$('stLaborCostDialog').close();historyCache.clear();modelHistoryCache.clear();sessionStorage.removeItem(CACHE_KEY);catalog=[];await loadCatalog({fresh:true});globalThis.renderLobSummary?.();toastMessage(`Đã cập nhật Labor cost cho ${result?.updated||0} Parent Code từ ${dateLabel(date)}.`)}catch(error){$('stLaborCostStatus').textContent='Không thể lưu: '+error.message;toastMessage('Không thể cập nhật Labor cost: '+error.message)}finally{button.disabled=false;button.textContent='Lưu Labor cost'}}async function openManualPriceDialog(){const status=$('stManualPriceStatus');status.textContent='Đang tải danh mục BOM…';$('stManualPriceDate').value=todayIso();$('stManualPriceValue').value='';$('stManualPriceReason').value='';try{bomPriceEntries=await rpc('get_st_bom_price_entry_catalog');const empty=bomPriceEntries.filter(row=>row.current_price==null);const rows=empty.length?empty:bomPriceEntries;$('stManualPriceCode').innerHTML=rows.length?rows.map(row=>`<option value="${esc(row.product_code)}">${esc(row.product_code)} · ${esc(row.model_name)} · ${esc(row.product_type)}</option>`).join(''):'<option value="">Chưa có Parent Code từ BOM</option>';updateManualPriceSelection();status.textContent=empty.length?`${empty.length} Parent Code chưa có giá/S/T. Danh mục lấy từ lần đồng bộ BOM gần nhất.`:'Hiện chưa có Parent Code trống. Có thể chọn mã để cập nhật giá thủ công.';$('stManualPriceDialog').showModal()}catch(error){status.textContent='Không tải được BOM: '+error.message;$('stManualPriceDialog').showModal()}}
 function updateManualPriceSelection(){const row=bomPriceEntries.find(item=>item.product_code===$('stManualPriceCode').value);$('stManualPriceModel').value=row?.model_name||'';$('stManualPriceType').value=row?.product_type||'';if(row?.current_price!=null)$('stManualPriceValue').value=String(Math.round(Number(row.current_price)));}
 async function applyManualPrice(event){event.preventDefault();const code=$('stManualPriceCode').value,price=Number($('stManualPriceValue').value),date=$('stManualPriceDate').value,reason=$('stManualPriceReason').value.trim(),status=$('stManualPriceStatus'),button=$('stManualPriceConfirmBtn');if(!code||!Number.isFinite(price)||price<=1000||!date)return;button.disabled=true;button.textContent='Đang lưu…';try{const result=await rpc('apply_st_manual_price',{p_product_code:code,p_net_price:price,p_effective_date:date,p_reason:reason||null});$('stManualPriceDialog').close();historyCache.clear();modelHistoryCache.clear();sessionStorage.removeItem(CACHE_KEY);catalog=[];await loadCatalog({fresh:true});toastMessage(`Đã lưu ${result.product_code}: ${decimal.format(result.current_st)} phút.`)}catch(error){status.textContent='Không thể lưu: '+error.message}finally{button.disabled=false;button.textContent='Lưu giá & S/T'}}function bind(){
+ setupStControls();
  $('stSearch').addEventListener('keydown',event=>{
-  if(event.key!=='Enter'||event.isComposing)return;event.preventDefault();
+  if(event.key!=='Enter'||event.isComposing)return;event.preventDefault();commitStSearch();
+ });
+ bindStActions();
+}
+function commitStSearch(){
   stCommittedSearch=$('stSearch').value.trim().toLowerCase();
   const matches=new Set(catalog.filter(r=>!stCommittedSearch||((r.product_code+' '+(r.model_name||'')).toLowerCase().includes(stCommittedSearch))).map(r=>r.model_name));
   $('stModelOptions')?.querySelectorAll('input').forEach(input=>input.checked=matches.has(input.value));
   const label=$('stModelFilterLabel');if(label)label.textContent=stCommittedSearch?matches.size+' Model khớp tìm kiếm':'Tất cả model';
+  $('stModelAll').checked=!stCommittedSearch;
+  $('stModelAll').indeterminate=!!stCommittedSearch&&matches.size>0;
   selectedCode='';page=1;applyFilters();void showModelOverview();
   if(!filtered.length){$('stErpTimelineCode').innerHTML='<option value="">Không có kết quả</option>';void renderErpTimeline('')}
- });
+}
+function bindStActions(){
  ['stTypeFilter','stChangeFilter'].forEach(id=>$(id).addEventListener('change',()=>{page=1;applyFilters();if(hasSpecificModels())showModelOverview()}));['stDateFrom','stDateTo','stPeriodFilter'].forEach(id=>$(id).addEventListener('change',refreshSelectedChart));$('stRefreshBtn').onclick=()=>{sessionStorage.removeItem(CACHE_KEY);catalog=[];modelMetricRows=[];modelReportMetricRows=[];historyCache.clear();modelHistoryCache.clear();loadCatalog({fresh:true})};$('stExportModelBtn').onclick=exportModel;$('stReportBtn').onclick=openStSummaryReport;$('stReportCloseBtn').onclick=()=>$('stReportDialog').close();$('stLaborCostBtn').onclick=openLaborCostDialog;$('stManualPriceBtn').onclick=openManualPriceDialog;$('stManualPriceForm').onsubmit=applyManualPrice;$('stManualPriceCloseBtn').onclick=$('stManualPriceCancelBtn').onclick=()=>$('stManualPriceDialog').close();$('stManualPriceCode').onchange=updateManualPriceSelection;$('stLaborCostForm').onsubmit=applyLaborCost;$('stLaborCostCloseBtn').onclick=$('stLaborCostCancelBtn').onclick=()=>$('stLaborCostDialog').close();$('stErpPreviewBtn').onclick=previewErp;$('stSheetSyncForm').onsubmit=applySheetSync;$('stSheetSyncCloseBtn').onclick=$('stSheetSyncCancelBtn').onclick=()=>$('stSheetSyncDialog').close();$('stVocImportBtn').onclick=()=>$('stVocFile').click();$('stVocFile').onchange=e=>{const f=e.target.files[0];if(f)readVocFile(f).catch(x=>toastMessage(x.message));e.target.value=''};$('stVocPreviewForm').onsubmit=applyVoc;$('stVocCloseBtn').onclick=$('stVocCancelBtn').onclick=()=>$('stVocPreviewDialog').close();$('stViewerPasswordForm').onsubmit=verifyViewerPassword;$('stViewerPasswordManageForm').onsubmit=saveViewerPassword;$('stViewerPasswordManageClose').onclick=$('stViewerPasswordManageCancel').onclick=()=>$('stViewerPasswordManageDialog').close();$('stViewerPasswordCancel').onclick=()=>{$('stViewerPasswordDialog').close();globalThis.switchView?.('lob-summary')}}
 
 function erpPeriodExportRows(rows){rows=applyMassRules(rows);const bases=new Map(),totals=new Map();
@@ -371,11 +379,53 @@ async function importErpVoc(file){
   status.textContent='Đã lưu '+notes.length+' mốc VOC';void renderErpTimeline($('stErpTimelineCode').value);
  }catch(error){status.textContent=error.message}
 }
+function stWindows(){
+ const now=todayIso(),y=now.slice(0,4),m=Number(now.slice(5,7));
+ return {month:now.slice(0,7)+'-01',quarter:y+'-'+String(1+3*Math.floor((m-1)/3)).padStart(2,'0')+'-01',year:y+'-01-01'};
+}
+function updateStWindow(){
+ const {from,to}=chartFilters(),end=to&&to<todayIso()?to:todayIso(),dates=stWindows();
+ const active=['stTypeFilter','stChangeFilter'].map(id=>$(id)).filter(el=>el.value).map(el=>el.selectedOptions[0].textContent);
+ $('stWindow').textContent=[(from?dateLabel(from):'Đầu kỳ')+' – '+dateLabel(end),...active].join(' · ');
+ document.querySelectorAll('#stInfoView [data-range]').forEach(b=>b.setAttribute('aria-pressed',String(dates[b.dataset.range]===from&&end===todayIso()&&(b.dataset.range!=='quarter'||dates.year!==from)&&(b.dataset.range!=='month'||dates.quarter!==from))));
+}
+function setupStControls(){
+ for(const id of ['stDateFrom','stDateTo']){
+  const input=$(id);input.max=todayIso();
+  input.addEventListener('change',()=>{
+   if(input.value>todayIso())input.value=todayIso();
+   if($('stDateTo').value&&$('stDateFrom').value>$('stDateTo').value){
+    $(id==='stDateFrom'?'stDateTo':'stDateFrom').value=input.value;
+    toastMessage('Đã điều chỉnh khoảng ngày để ngày bắt đầu không vượt ngày kết thúc.');
+   }
+  });
+ }
+ const extra=$('stExtra'),expand=$('stExpand'),more=document.querySelector('#stInfoView .st-more');
+ more.onclick=()=>{const open=more.getAttribute('aria-expanded')!=='true';more.setAttribute('aria-expanded',String(open));more.textContent=open?'Thu gọn ▴':'Thao tác ▾'};
+ expand.onclick=()=>{extra.hidden=!extra.hidden;expand.setAttribute('aria-expanded',String(!extra.hidden));expand.textContent=extra.hidden?'Bộ lọc ▾':'Thu gọn ▴'};
+ const search=()=>commitStSearch();
+ $('stGo').onclick=search;
+ $('stSearch').addEventListener('input',()=>{if(!$('stSearch').value&&stCommittedSearch)search()});
+ $('stClear').onclick=()=>{
+  $('stSearch').value=$('stTypeFilter').value=$('stChangeFilter').value=$('stDateTo').value='';
+  $('stDateFrom').value=$('stDateFrom').defaultValue;$('stPeriodFilter').value='month';
+  $('stErpModelTimelineSelect').value='all';search();refreshSelectedChart();
+ };
+ document.querySelectorAll('#stInfoView [data-range]').forEach(b=>b.onclick=()=>{
+  $('stDateFrom').value=stWindows()[b.dataset.range];$('stDateTo').value='';refreshSelectedChart();
+ });
+ const tabs=[...document.querySelectorAll('#stInfoView [data-st-report-tab]')];
+ tabs.forEach((b,i)=>b.onkeydown=e=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+  e.preventDefault();const next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+tabs.length+(e.key==='ArrowLeft'?-1:1))%tabs.length];
+  next.focus();next.click();
+ });
+}
 function setStReportTab(name){
  $('stInfoView').dataset.report=name;
  if(name==='timeline')name='detail';
  document.querySelectorAll('[data-st-report-panel]').forEach(panel=>panel.hidden=panel.dataset.stReportPanel!==name&&!(name==='detail'&&panel.dataset.stReportPanel==='timeline'));
- document.querySelectorAll('[data-st-report-tab]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.stReportTab===name)));
+ document.querySelectorAll('[data-st-report-tab]').forEach(button=>{const on=button.dataset.stReportTab===name;button.setAttribute('aria-selected',String(on));button.tabIndex=on?0:-1;if(on&&button.parentElement.scrollWidth>button.parentElement.clientWidth)button.parentElement.scrollLeft=button.offsetLeft-button.parentElement.offsetLeft-16});
  if(name==='operations'){const panel=document.querySelector('[data-st-report-panel="operations"]');if(panel)panel.open=true;}
 }
 function initInlineErpHistory(){

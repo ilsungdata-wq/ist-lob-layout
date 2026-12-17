@@ -180,3 +180,82 @@
 #stInfoView .biz .stdash-table :is(th,td):first-child{text-align:left}
 @media(max-width:1050px){.biz .biz-cards{grid-template-columns:1fr 1fr}.biz .biz-pair{grid-template-columns:100%}}
 @media(max-width:600px){#stInfoView .biz article{padding:10px}.biz .biz-cards{gap:7px}#stInfoView .st-report-tabs{flex-wrap:nowrap;overflow:auto}#stInfoView .st-report-tabs button{white-space:nowrap;flex:none}.biz svg{min-width:460px}.biz .biz-pair article{overflow:auto}}
+
+/* Report navigation and compact filters */
+#stInfoView{padding:16px 22px 32px}
+#stInfoView .st-page-head{margin-bottom:12px;align-items:center;gap:10px}
+#stInfoView .st-page-head h1{font-size:24px;margin:0}
+#stInfoView .st-page-head .eyebrow,#stInfoView .st-more,#stExtra[hidden]{display:none!important}
+#stInfoView .st-toolbar{grid-template-columns:minmax(210px,1fr) minmax(160px,.55fr) auto auto;padding:10px 14px;gap:8px 12px;margin-bottom:6px;align-items:end}
+#stInfoView .st-toolbar button,#stInfoView .st-more{font:600 13px system-ui;border:1px solid #d6e2f4;border-radius:8px;background:white;color:#254568;min-height:38px;cursor:pointer;padding:6px 12px}
+#stInfoView .st-toolbar button:hover,#stInfoView .st-toolbar button[aria-expanded=true]{background:#edf5ff;color:#1457bd}
+#stInfoView .st-search input{padding-right:58px}
+#stInfoView #stGo{position:absolute;right:3px;bottom:3px;color:white;background:#195ecd;min-height:32px}
+#stInfoView .st-quick{display:flex;background:#eff4fa;border-radius:9px;padding:3px}
+#stInfoView .st-quick button{border:0;background:transparent;min-height:32px;flex:auto;white-space:nowrap}
+#stInfoView .st-quick button[aria-pressed=true]{color:#1559be;background:white;box-shadow:0 1px 5px #14356e20}
+#stInfoView #stExtra{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;grid-column:1/-1}
+#stInfoView .st-scope{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;grid-column:1/-1;color:#4a657f;font:500 12px system-ui}
+#stInfoView #stClear{margin-left:auto;color:#185bba;border:0;min-height:26px;padding:2px 7px}
+#stInfoView .st-report-tabs{margin:0 0 12px;gap:22px;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:0}
+#stInfoView .st-report-tabs button{flex:none;white-space:nowrap;padding:11px 2px}
+#stInfoView .biz :is(.biz-cards,.biz-pair){gap:12px;margin-bottom:12px}
+#stInfoView .biz article{padding:15px 17px}
+#stInfoView .biz .biz-cards strong{font-size:clamp(17px,1.45vw,26px);letter-spacing:-.4px;margin:4px 0}
+#stInfoView .biz .biz-cards article:nth-child(2){border-top:3px solid #3682dd}
+#stInfoView .biz .biz-cards article:nth-child(3){border-top:3px solid #169981}
+#stInfoView .biz .biz-cards article:nth-child(4){border-top:3px solid #8971d6}
+#stInfoView .biz .biz-cards span{font-weight:600}
+#stInfoView .biz .biz-cards small{font-size:12px}
+#stInfoView .biz p{margin:3px 0 9px}
+#stInfoView .biz svg{max-height:236px;min-width:0}
+#stInfoView .biz .biz-trend{overflow:visible}
+.biz-trend summary{font-size:13px;color:#205cb3;cursor:pointer;padding:5px 0}
+.biz-list-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#stInfoView .biz .biz-list-head select{padding:7px 12px;font-size:13px}
+#stInfoView .biz .stdash-table :is(td,th){padding:8px 12px}
+#stInfoView .biz .biz-list .stdash-table-scroll{max-height:65vh}
+#stInfoView .biz .stdash-table th{position:sticky;top:0;z-index:2}
+#stInfoView .biz .stdash-table td:first-child{position:sticky;left:0;background:white;z-index:1}
+#stInfoView .biz .stdash-table th:first-child{left:0;z-index:3}
+#stInfoView .biz .stdash-table tr:hover td{background:#f0f6ff}
+#stInfoView .biz .biz-list td:nth-child(4){font-weight:650}
+@media(max-width:1150px){
+#stInfoView .st-toolbar{grid-template-columns:1fr 1fr}
+#stInfoView .st-page-head{align-items:stretch}
+#stInfoView .st-head-actions{justify-content:flex-start;max-width:none}
+#stInfoView #stExtra{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:800px){
+body #stInfoView{padding:10px 9px 22px}
+#stInfoView .st-page-head{display:grid;grid-template-columns:1fr auto;margin-bottom:8px;align-items:center;gap:6px}
+#stInfoView .st-page-head h1{font-size:20px}
+body #stInfoView .st-page-head button.st-more{display:block!important;min-height:40px}
+#stInfoView .st-more[aria-expanded=false]+#stTools{display:none!important}
+#stInfoView #stTools{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+body #stInfoView .st-toolbar{grid-template-columns:minmax(0,1fr) auto!important;gap:6px;padding:8px}
+body #stInfoView .st-toolbar .st-search{grid-column:1/-1!important}
+#stInfoView .st-quick{grid-row:3;grid-column:1/-1}
+#stInfoView .st-scope{gap:3px;font-size:11px}
+#stInfoView .st-quick button{padding:5px;min-height:36px}
+#stInfoView #stExtra{grid-template-columns:1fr 1fr}
+#stInfoView .st-model-options{max-width:calc(100vw - 64px);left:0;right:auto}
+#stInfoView .st-report-tabs{gap:16px}
+#stInfoView .biz :is(.biz-pair,.biz-cards){gap:8px}
+#stInfoView .biz article{padding:11px}
+#stInfoView .biz .biz-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#stInfoView .biz .biz-cards article{padding:10px 8px;font-size:12px}
+#stInfoView .biz .biz-cards strong{font-size:clamp(13px,3.9vw,20px);line-height:1.4}
+#stInfoView .biz .biz-cards small{font-size:11px}
+#stInfoView .biz .biz-list .stdash-table-scroll{max-height:none;overflow:visible}
+#stInfoView .biz .biz-list :is(table,tbody){display:block;min-width:0;width:100%}
+#stInfoView .biz .biz-list thead{display:none}
+#stInfoView .biz .biz-list tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;border-top:1px solid #d6e2f2;padding:10px 0}
+#stInfoView .biz .biz-list table td{position:static;display:block;white-space:normal;border:0;text-align:left;padding:0;font-size:13px}
+#stInfoView .biz .biz-list td:first-child{grid-column:1/-1}
+#stInfoView .biz .biz-list td:first-child button{padding:5px 0;font-size:15px}
+#stInfoView .biz .biz-list td:not(:first-child):before{content:attr(data-label);display:block;font:12px system-ui;color:#5a708c}
+#stInfoView .biz .biz-list td:nth-child(4),#stInfoView .biz .biz-list td:last-child{grid-row:2}
+#stInfoView .biz-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#stInfoView .biz-form input{width:100%;box-sizing:border-box}
+}

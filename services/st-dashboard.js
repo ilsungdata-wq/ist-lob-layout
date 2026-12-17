@@ -127,18 +127,32 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  <defs><linearGradient id="bizFill" x2="0" y2="1"><stop stop-color="#387dfa" stop-opacity=".28"/><stop offset="1" stop-color="#387dfa" stop-opacity=".02"/></linearGradient></defs>
  ${[34,79,124,168].map(y=>`<path stroke="#dbe6f4" stroke-dasharray="4 4" d="M10 ${y}H590"/>`).join('')}
  <polygon fill="url(#bizFill)" points="42,168 ${points.join(' ')} 558,168"/><polyline fill="none" stroke="#2465dc" stroke-width="3" points="${points.join(' ')}"/>
- ${points.map(([x,y],i)=>`<g text-anchor="middle"><title>${esc(data[i][0])} · ${cash(data[i][1])}</title><circle cx="${x}" cy="${y}" r="4" fill="#2465dc"/>${(points.length-1-i)%Math.ceil(points.length/7)?'':`<text x="${x}" y="${y-11}">${num(data[i][1]/1e6)}</text><text x="${x}" y="193">${esc(data[i][0])}</text>`}</g>`).join('')}</svg>`:'Không có Plan Mass trong kỳ.';
+ ${points.map(([x,y],i)=>`<g text-anchor="middle"><title>${esc(data[i][0])} · ${cash(data[i][1])}</title><circle cx="${x}" cy="${y}" r="4" fill="#2465dc"/>${(points.length-1-i)%Math.ceil(points.length/6)?'':`<text x="${x}" y="${y-11}">${num(data[i][1]/1e6)}</text><text x="${x}" y="193">${esc(data[i][0])}</text>`}</g>`).join('')}</svg>`:'Không có Plan Mass trong kỳ.';
  const top=[...rows].sort((a,b)=>Math.abs(b.m.baseGap)-Math.abs(a.m.baseGap)).slice(0,6);
  const bars=top.map(({m,i})=>`<button type="button" class="biz-bar" data-open="${i}"><span>${esc(m.model_name)}</span><i><b style="width:${100*Math.abs(m.baseGap)/Math.max(1,Math.abs(top[0].m.baseGap))}%;background:${m.baseGap<0?'#dc4963':'#099b82'}"></b></i><strong class="${tone(m.baseGap)}">${signed(m.baseGap)}</strong></button>`).join('');
  const table=(head,body)=>`<div class="stdash-table-scroll"><table class="stdash-table"><thead><tr>${head.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
  const line=a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
  const btn=(i,v)=>`<button type="button" data-open="${i}">${esc(v)} ↗</button>`;
  function performance(list){
-  return '<article><h3>Hiệu quả từng model</h3><p>Chọn model để xem hành trình giá. Doanh thu theo Plan, chưa trừ chi phí. Giờ công chuẩn = Plan × MP / UPH theo LOB đã Publish.</p>'+
+  return '<article class="biz-list"><div class="biz-list-head"><h3>Hiệu quả từng model · '+list.length+'</h3><select aria-label="Sắp xếp model"><option value="value">Doanh thu cao nhất</option><option value="rate">DT/người/giờ cao nhất</option><option value="loss">GAP thấp nhất</option><option value="gain">GAP cao nhất</option><option value="name">Tên model A–Z</option></select></div><p>Chọn model để xem hành trình giá. Giờ công chuẩn = Plan × MP / UPH theo LOB đã Publish.</p>'+(!list.length?'<p>Không có dữ liệu. Hãy thử xóa lọc hoặc đổi kỳ.</p>':'')+
   table(['Model','Plan Mass','Giá TB/EA','Doanh thu Plan','Tỷ trọng','MP SX + QC','UPH','DT/người/h','GAP so Mass'],list.map(({m,i,qty,price,value,mp,uph,rate})=>line([btn(i,m.model_name),num(qty),price==null?'—':cash(price),cash(value),percent(value),mp||'—',uph||'—',rate==null?'—':cash(rate),`<b class="${tone(m.baseGap)}">${signed(m.baseGap)}${m.baseUnknownQty?' *':''}</b>`])).join(''))+(unknown?'<p>* Chỉ cộng phần GAP đã xác định.</p>':'')+'</article>';
  }
- home.innerHTML=`<div class="biz-cards">${cards}</div><div class="biz-pair"><article><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · Các kỳ có dữ liệu Mass</p>${chart}</article><article><h3>GAP so giá Mass</h3><p>Biến động lớn nhất theo giá trị tuyệt đối · đồng</p>${bars}</article></div>${performance(rows)}`;
+ home.innerHTML=`<div class="biz-cards">${cards}</div><div class="biz-pair"><article class="biz-trend"><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · Các kỳ có dữ liệu Mass</p>${chart}<details><summary>Xem số tiền từng kỳ</summary>${table(["Kỳ","Doanh thu Plan"],data.map(([t,v])=>line([esc(t),cash(v)])).join(""))}</details></article><article><h3>GAP so giá Mass</h3><p>Biến động lớn nhất theo giá trị tuyệt đối · đồng</p>${bars}</article></div>${performance(rows)}`;
  rank.innerHTML=performance([...rows].sort((a,b)=>(b.rate??-1)-(a.rate??-1)));
+ for(const panel of [home,rank]){
+  const selector=panel.querySelector('.biz-list select'),body=panel.querySelector('.biz-list tbody');
+  selector.value=panel===rank?'rate':'value';
+  const headings=[...panel.querySelectorAll('th')].map(h=>h.textContent);
+  const items=[...body.rows].map(tr=>{
+   [...tr.cells].forEach((cell,i)=>cell.dataset.label=headings[i]);
+   return {tr,row:rows.find(r=>r.i===Number(tr.querySelector('button').dataset.open))};
+  });
+  selector.onchange=()=>{
+   const by=selector.value;
+   items.sort(({row:a},{row:b})=>by==='name'?a.m.model_name.localeCompare(b.m.model_name,'vi',{numeric:true}):by==='loss'?a.m.baseGap-b.m.baseGap:by==='gain'?b.m.baseGap-a.m.baseGap:(b[by]??-1)-(a[by]??-1));
+   body.append(...items.map(x=>x.tr));
+  };
+ }
  voc.innerHTML='<article><h3>VOC theo Parent Code</h3><p>Chọn mã để xem hoặc ghi lý do tại từng mốc giá theo quyền hiện có.</p>'+table(['Model','Parent Code','Ngày áp dụng','Đơn giá'],rows.map(({m,i})=>{
   const latest=new Map();
   for(const p of m.source)if(p.start_date<=filters.to&&p.end_date>=filters.from&&(!latest.has(p.parent_code)||latest.get(p.parent_code).start_date<p.start_date))latest.set(p.parent_code,p);
@@ -152,15 +166,15 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   }
  });
  const valid=rows.filter(r=>r.price>0);
- sim.innerHTML='<article><h3>Giả lập theo kế hoạch Mass</h3><p>Giá gốc bình quân gia quyền theo Plan trong kỳ. Thay đổi chỉ dùng để tính thử, không ghi vào ERP.</p>'+(valid.length?'<select aria-label="Model giả lập">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có Plan Mass.')+'</article>';
+ sim.innerHTML='<article><h3>Giả lập theo kế hoạch Mass</h3><p>Giá gốc bình quân theo Plan, hiển thị 2 số lẻ và giữ độ chính xác khi tính. Thay đổi chỉ dùng để tính thử, không ghi vào ERP.</p>'+(valid.length?'<select aria-label="Model giả lập">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có Plan Mass.')+'</article>';
  if(!valid.length)return;
  const select=sim.querySelector('select'),form=sim.querySelector('.biz-form'),result=sim.querySelector('.biz-result');
  function reset(){
   const r=valid[select.selectedIndex],base=[r.price,r.mp,r.uph,r.qty];
-  form.innerHTML=['Giá đ/EA','MP trực tiếp','UPH','Plan EA','Chi phí đ/người/h'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" value="${base[i]||''}"></label>`).join('')+'<button type="button">Đặt lại</button>';
+  form.innerHTML=['Giá đ/EA','MP trực tiếp','UPH','Plan EA','Chi phí đ/người/h'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" ${i===0?'data-original="'+r.price+'"':''} value="${i===0?Number(r.price.toFixed(2)):base[i]||''}"></label>`).join('')+'<button type="button">Đặt lại</button>';
   form.querySelector('button').onclick=reset;
   form.oninput=()=>{
-   const [p,m,u,q,c]=[...form.querySelectorAll('input')].map(e=>+e.value);
+   const [p,m,u,q,c]=[...form.querySelectorAll('input')].map(e=>e.dataset.original&&e.value===e.defaultValue?Number(e.dataset.original):+e.value);
    if(!(p>0&&m>0&&u>0&&q>0&&c>=0)){result.textContent='Nhập đủ giá, MP, UPH và Plan dương. Chi phí có thể để trống.';return}
    const compare=(l,a,b)=>line([l,a==null?'—':cash(a),cash(b),a==null?'—':signed(b-a)]);
    result.innerHTML=table(['Chỉ tiêu','Gốc','Giả lập','Chênh lệch'],compare('Doanh thu',r.value,p*q)+compare('DT/người/giờ',r.rate,p*u/m)+(c?compare('Chi phí nhân công',r.hours?r.hours*c:null,q*m/u*c)+compare('Sau nhân công',r.hours?r.value-r.hours*c:null,p*q-q*m/u*c):''))+'<p>Chi phí giờ công dùng chung hai phương án. Chưa tính máy, khấu hao và chi phí chung.</p>';
