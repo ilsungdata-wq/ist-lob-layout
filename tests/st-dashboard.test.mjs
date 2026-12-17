@@ -55,3 +55,12 @@ test('business rates use mass Plan and published direct hours only',async()=>{
  assert.equal(row.hours,9000);assert.equal(row.value,25193*90000);
  assert.equal(row.rate,251930);assert.equal(businessRows(models,[])[0].rate,null);
 });
+
+test('UPH is rounded for display while the initial scenario preserves the LOB rate',async()=>{
+ const {displayUph,scenarioUph}=await import('../services/st-dashboard.js');
+ assert.deepEqual([213.6,213.5,213.4,0,null].map(displayUph),['214','214','213','—','—']);
+ assert.equal(scenarioUph('214',213.6),213.6);
+ assert.equal(scenarioUph('220',213.6),220);
+ assert.equal(scenarioUph('214',213.6,true),214);
+ assert.equal(scenarioUph('214',0),214);
+});

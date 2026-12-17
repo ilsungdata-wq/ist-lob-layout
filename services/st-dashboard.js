@@ -94,6 +94,12 @@ export function createStDashboard({document:doc=globalThis.document,onCode=()=>{
  return {render,openModel,updateMetrics};
 }
 
+export function displayUph(value){
+ return value>0?num(value):'—';
+}
+export function scenarioUph(input,original,edited=false){
+ return !edited&&original>0&&Number(input)===Math.round(original)?original:Number(input);
+}
 export function businessRows(models,metrics,key=String){
  const lob=new Map(metrics.map(m=>[key(m.model_name),m]));
  return models.map((m,i)=>{
@@ -134,8 +140,8 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  const line=a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
  const btn=(i,v)=>`<button type="button" data-open="${i}">${esc(v)} ↗</button>`;
  function performance(list){
-  return '<article class="biz-list"><div class="biz-list-head"><h3>Hiệu quả từng model · '+list.length+'</h3><select aria-label="Sắp xếp model"><option value="value">Doanh thu cao nhất</option><option value="rate">DT/người/giờ cao nhất</option><option value="loss">GAP thấp nhất</option><option value="gain">GAP cao nhất</option><option value="name">Tên model A–Z</option></select></div><p>Chọn model để xem hành trình giá. Giờ công chuẩn = Plan × MP / UPH theo LOB đã Publish.</p>'+(!list.length?'<p>Không có dữ liệu. Hãy thử xóa lọc hoặc đổi kỳ.</p>':'')+
-  table(['Model','Plan Mass','Giá TB/EA','Doanh thu Plan','Tỷ trọng','MP SX + QC','UPH','DT/người/h','GAP so Mass'],list.map(({m,i,qty,price,value,mp,uph,rate})=>line([btn(i,m.model_name),num(qty),price==null?'—':cash(price),cash(value),percent(value),mp||'—',uph||'—',rate==null?'—':cash(rate),`<b class="${tone(m.baseGap)}">${signed(m.baseGap)}${m.baseUnknownQty?' *':''}</b>`])).join(''))+(unknown?'<p>* Chỉ cộng phần GAP đã xác định.</p>':'')+'</article>';
+  return '<article class="biz-list"><div class="biz-list-head"><h3>Hiệu quả từng model · '+list.length+'</h3><select aria-label="Sắp xếp model"><option value="value">Doanh thu cao nhất</option><option value="rate">DT/người/giờ cao nhất</option><option value="loss">GAP thấp nhất</option><option value="gain">GAP cao nhất</option><option value="name">Tên model A–Z</option></select></div><p>Chọn model để xem hành trình giá. UPH là số sản phẩm mỗi giờ. Bảng hiển thị số tròn, giờ công tính theo định mức gốc.</p>'+(!list.length?'<p>Không có dữ liệu. Hãy thử xóa lọc hoặc đổi kỳ.</p>':'')+
+  table(['Model','Plan Mass','Giá TB/EA','Doanh thu Plan','Tỷ trọng','Người SX + QC','UPH (SP/giờ)','DT/người/giờ','GAP so Mass'],list.map(({m,i,qty,price,value,mp,uph,rate})=>line([btn(i,m.model_name),num(qty),price==null?'—':cash(price),cash(value),`<span class="biz-share">${percent(value)}<i style="width:${total?Math.max(0,Math.min(100,value*100/total)):0}%"></i></span>`,mp||'—',displayUph(uph),rate==null?'—':cash(rate),`<b class="${tone(m.baseGap)}">${signed(m.baseGap)}${m.baseUnknownQty?' *':''}</b>`])).join(''))+(unknown?'<p>* Chỉ cộng phần GAP đã xác định.</p>':'')+'</article>';
  }
  home.innerHTML=`<div class="biz-cards">${cards}</div><div class="biz-pair"><article class="biz-trend"><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · Các kỳ có dữ liệu Mass</p>${chart}<details><summary>Xem số tiền từng kỳ</summary>${table(["Kỳ","Doanh thu Plan"],data.map(([t,v])=>line([esc(t),cash(v)])).join(""))}</details></article><article><h3>GAP so giá Mass</h3><p>Biến động lớn nhất theo giá trị tuyệt đối · đồng</p>${bars}</article></div>${performance(rows)}`;
  const popup=doc.createElement('dialog');
@@ -154,11 +160,11 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   const list=[...rows];
   if(k===1)list.sort((a,b)=>Math.abs(b.m.baseGap)-Math.abs(a.m.baseGap));
   if(k===2)list.sort((a,b)=>(b.rate??-1)-(a.rate??-1));
-  const headers=[['Model','Sản lượng','Giá bình quân','Doanh thu'],['Model','Tăng','Giảm','Chênh lệch ròng','Chưa tính (EA)'],['Model','Người','Sản phẩm/giờ','Giờ công','Đồng/giờ công'],['Model','Doanh thu','Tỷ trọng']][k];
+  const headers=[['Model','Sản lượng','Giá bình quân','Doanh thu'],['Model','Tăng','Giảm','Chênh lệch ròng','Chưa tính (EA)'],['Model','Người','UPH (SP/giờ)','Giờ công','Đồng/giờ công'],['Model','Doanh thu','Tỷ trọng']][k];
   const detail=list.map(({m,i,qty,value,price,mp,uph,hours,rate})=>line([btn(i,m.model_name),...[
    [num(qty),price==null?'—':cash(price),cash(value)],
    [signed(m.baseUp),signed(m.baseDown),m.baseUnknownQty&&m.baseUnknownQty===qty?'—':signed(m.baseGap),num(m.baseUnknownQty)],
-   [mp||'—',uph||'—',hours?num(hours):'—',rate==null?'—':cash(rate)],
+   [mp||'—',displayUph(uph),hours?num(hours):'—',rate==null?'—':cash(rate)],
    [cash(value),percent(value)]
   ][k]])).join('');
   let extra='';
@@ -210,16 +216,17 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   }
  });
  const valid=rows.filter(r=>r.price>0);
- sim.innerHTML='<article><h3>Nếu thay đổi giá hoặc nhân lực, kết quả sẽ ra sao?</h3><p>Chọn model rồi nhập thử phương án mới. Biểu đồ so sánh với kế hoạch trong kỳ '+periodText+'. Số liệu thử không lưu vào ERP.</p>'+(valid.length?'<label>Model<select aria-label="Model tính thử">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select></label><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có kế hoạch sản xuất hàng loạt trong kỳ.')+'</article>';
+ sim.innerHTML='<article><h3>Nếu thay đổi giá hoặc nhân lực, kết quả sẽ ra sao?</h3><p>Chọn model rồi nhập thử phương án mới. UPH gốc hiển thị số tròn, phép tính giữ định mức gốc khi chưa nhập lại UPH. Biểu đồ so sánh với kế hoạch trong kỳ '+periodText+'. Số liệu thử không lưu vào ERP.</p>'+(valid.length?'<label>Model<select aria-label="Model tính thử">'+valid.map(r=>`<option>${esc(r.m.model_name)}</option>`).join('')+'</select></label><div class="biz-form"></div><div class="biz-result"></div>':'Chưa có kế hoạch sản xuất hàng loạt trong kỳ.')+'</article>';
  if(!valid.length)return;
  const select=sim.querySelector('select'),form=sim.querySelector('.biz-form'),result=sim.querySelector('.biz-result');
  function reset(){
   const r=valid[select.selectedIndex],base=[r.price,r.mp,r.uph,r.qty];
-  form.innerHTML=['Đơn giá (đ/sản phẩm)','Số người SX + QC','Sản phẩm mỗi giờ','Sản lượng kế hoạch','Chi phí đ/người/giờ'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" placeholder="${i===4?'Không bắt buộc':'Nhập số'}" value="${i===0?Number(r.price.toFixed(2)):base[i]||''}"><small>${i===4?'Áp dụng cho cả hai':'Gốc: '+(base[i]?base[i].toLocaleString('vi-VN',{maximumFractionDigits:2}):'Chưa có')}</small></label>`).join('')+'<button type="button">Đặt lại</button>';
+  form.innerHTML=['Đơn giá (đ/sản phẩm)','Số người SX + QC','UPH (sản phẩm/giờ)','Sản lượng kế hoạch','Chi phí đ/người/giờ'].map((l,i)=>`<label>${l}<input type="number" min="0" step="any" placeholder="${i===4?'Không bắt buộc':'Nhập số'}" value="${i===0?Number(r.price.toFixed(2)):i===2&&r.uph>0?Math.round(r.uph):base[i]||''}"><small>${i===4?'Áp dụng cho cả hai':'Gốc: '+(base[i]?i===2?displayUph(r.uph):base[i].toLocaleString('vi-VN',{maximumFractionDigits:2}):'Chưa có')}</small></label>`).join('')+'<button type="button">Đặt lại</button>';
   form.querySelector('button').onclick=reset;
-  form.oninput=()=>{
+  let uphEdited=false;form.oninput=event=>{
    const fields=[...form.querySelectorAll('input')];
-   const [p,m,u,q,c]=fields.map((e,i)=>i===0&&e.value===e.defaultValue?r.price:+e.value);
+   if(event?.target===fields[2])uphEdited=true;
+   const [p,m,u,q,c]=fields.map((e,i)=>i===0&&e.value===e.defaultValue?r.price:i===2?scenarioUph(e.value,r.uph,uphEdited):+e.value);
    if(fields.some(e=>e.validity.badInput)||!(p>0&&m>0&&u>0&&q>0&&c>=0&&Number.isInteger(q)&&Number.isFinite(p*q+p*u/m+q*m/u*(c||1)))){result.textContent='Nhập đơn giá, nhân lực, năng suất và sản lượng dương. Sản lượng phải là số nguyên. Chi phí có thể để trống.';return}
    const oldCost=r.hours?r.hours*c:null,newCost=q*m/u*c,revenue=p===r.price&&q===r.qty?r.value:p*q;
    const items=[['Doanh thu kế hoạch',r.value,revenue],['Doanh thu mỗi người trong 1 giờ',r.rate,p*u/m]];

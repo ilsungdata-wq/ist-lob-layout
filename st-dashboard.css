@@ -289,3 +289,10 @@ body #stInfoView .st-toolbar .st-search{grid-column:1/-1!important}
 .biz-compare i{grid-row:2;grid-column:1/-1}
 .biz-explain>div{padding:0 10px 12px}
 }
+
+#stInfoView .biz-list .biz-share{display:inline-block;position:relative;min-width:64px;padding-bottom:7px;font-weight:600}
+#stInfoView .biz-share::after,#stInfoView .biz-share i{position:absolute;bottom:0;left:0;height:4px;border-radius:4px}
+#stInfoView .biz-share::after{content:"";width:100%;background:#e3edfb}
+#stInfoView .biz-share i{background:#2563eb;z-index:1}
+#stInfoView .biz-list td:nth-child(7){font-weight:700;color:#174e93}
+#stInfoView .biz-form input{font-weight:650;font-variant-numeric:tabular-nums}
