@@ -42,7 +42,7 @@ function singlePageScale(contentWidth,contentHeight,availableWidth,availableHeig
  const baseViewerFit=fitOfficeViewerWidth;
  fitOfficeViewerWidth=function(fit=true){if(viewing()&&fit)return fitContent();return baseViewerFit(fit)};
  const baseFitButton=$('shapeFitLayout').onclick;
- $('shapeFitLayout').onclick=()=>viewing()?fitContent():baseFitButton();
+ $('shapeFitLayout').onclick=()=>globalThis.ISTReferenceViewer?.active?.()?globalThis.ISTReferenceViewer.fit():viewing()?fitContent():baseFitButton();
  $('shapeFitLayout').title='Vừa toàn bộ công đoạn và thiết bị';
  requestAnimationFrame(()=>{bindNavigation();fitContent();fittedModel=model()});
 

@@ -9,3 +9,7 @@ verify_jwt = false
 # reporting tools. Edge Function performs OAuth validation and ADMIN checks.
 [functions.lob-mcp]
 verify_jwt = false
+
+# Validates cron vault token (scheduled=true) or Supabase is_admin() internally.
+[functions.st-erp-preview]
+verify_jwt = false

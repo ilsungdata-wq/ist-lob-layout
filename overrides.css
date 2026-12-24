@@ -264,7 +264,7 @@ body.layout-editing #professionalEditorShell .pro-body{flex:0 0 auto!important;h
 /* Phase 2C compact header overrides must remain last. */
 @media(max-width:768px), (max-height:500px) and (max-width:950px){
  .topbar{display:flex;flex-wrap:nowrap;height:50px;min-height:50px;padding:6px 8px;overflow:hidden}
- .brand{min-width:0;gap:7px;overflow:hidden}.brand strong{display:block;max-width:104px;font-size:0;white-space:nowrap;overflow:hidden}.brand strong:after{content:'IL-SUNG TECH';font-size:11px}
+ .brand{min-width:0;gap:7px;overflow:hidden}.brand strong{display:block;max-width:165px;font-size:12px!important;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand strong:after{content:none!important}
  .top-actions{display:flex;width:auto;min-width:0;margin-left:auto;flex-wrap:nowrap;overflow:visible}
  .top-actions>.role-badge,.top-actions>.save-state,.mode-actions .viewer-action.active{display:none!important}
  .language-switch{flex:0 0 auto;margin:0}.language-switch button{min-height:38px;padding:5px}
@@ -614,11 +614,12 @@ body[data-view="lob-summary"] .lob-summary-grid{padding-bottom:32px}
   .viewer-mode:not(.mobile-layout-manual) .upper-canvas{touch-action:pan-y!important}
   .viewer-mode.mobile-layout-manual .upper-canvas{touch-action:none!important}
   .viewer-mode:not(.mobile-layout-expanded) .shapes-canvas-scroll{overscroll-behavior:auto}
-  #mobileLayoutControls{display:grid!important;grid-template-columns:40px minmax(82px,1fr) 40px minmax(0,1fr);gap:5px;padding:6px;background:#f4f8f7;border-top:1px solid #c8d9d6;border-bottom:1px solid #c8d9d6}
+  #mobileLayoutControls[hidden]{display:none!important}
+  #mobileLayoutControls:not([hidden]){display:grid!important;grid-template-columns:40px minmax(82px,1fr) 40px minmax(0,1fr);gap:5px;padding:6px;background:#f4f8f7;border-top:1px solid #c8d9d6;border-bottom:1px solid #c8d9d6}
   #mobileLayoutControls button{min-height:44px;padding:6px;border:1px solid #85aaa3;border-radius:8px;background:#fff;color:#124650;font-size:11px!important;font-weight:800}
   #mobileLayoutControls button[data-mobile-zoom]{font-size:22px!important;line-height:1}
   #mobileLayoutControls button[hidden]{display:none!important}
-  .mobile-layout-fullscreen #mobileLayoutControls{display:grid!important;grid-template-columns:40px minmax(82px,1fr) 40px minmax(0,1fr)}
+  .mobile-layout-fullscreen #mobileLayoutControls:not([hidden]){display:grid!important;grid-template-columns:40px minmax(82px,1fr) 40px minmax(0,1fr)}
   .mobile-layout-fullscreen>.shapes-canvas-scroll{height:100%!important}
 }
 
@@ -861,3 +862,10 @@ body.layout-editing{--edit-header-height:68px}
 body.layout-editing>.topbar{display:flex!important;position:fixed;top:0;right:0;left:0;z-index:100010}
 body.layout-editing .app-shell{margin-top:var(--edit-header-height)!important}
 body.layout-editing .app-shell,body.layout-editing .main,body.layout-editing #overviewView,body.layout-editing #overviewView>.workspace,body.layout-editing .canvas-card,body.layout-editing .shapes-zone,body.layout-editing #professionalEditorShell{height:calc(100dvh - var(--edit-header-height))!important}
+
+/* Verified bug fixes: keep Viewer badge single-line, avoid clipping last option in dropdowns, and ensure mobile header brand never duplicates. */
+.role-badge{white-space:nowrap}
+.model-search .model-search-options{padding-bottom:8px;scroll-padding-bottom:10px}
+@media(max-width:768px), (max-height:500px) and (max-width:950px){
+  .brand strong::after,.brand strong:after{content:none!important}
+}
