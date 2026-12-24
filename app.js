@@ -1,7 +1,13 @@
 
 const sourceWorkforceLoads=new Map();
 function ensureSourceWorkforce(current){
- const asset=current?.sourceExcelAsset;if(!asset?.path||!persistenceBridge?.getAssetUrl)return;
+ const asset=current?.sourceExcelAsset;
+ if(!asset?.path||!persistenceBridge?.getAssetUrl){
+  if(current&&!current.sourceWorkforce){
+   current.sourceWorkforceError=!asset?.path?'Phiên bản này chưa đính kèm file Excel gốc để đối chiếu bảng nhân lực.':'';
+  }
+  return;
+ }
  const cacheKey=(current._remote?.versionId||current.name+'::'+current.version)+'|'+asset.path;
  if(current.sourceWorkforce&&current.sourceWorkforceAssetPath===asset.path)return;
  if(sourceWorkforceLoads.has(cacheKey))return;
@@ -11,7 +17,7 @@ function ensureSourceWorkforce(current){
    const signed=await persistenceBridge.getAssetUrl(asset.path,3600),response=await fetch(signed.signedURL||signed.signedUrl);
    if(!response.ok)throw Error('HTTP '+response.status);
    const wb=XLSX.read(await response.arrayBuffer(),{type:'array'}),sheet=wb.Sheets[asset.sheetName||current.sourceSheet];
-   if(!sheet)return;
+   if(!sheet){current.sourceWorkforceError='Không tìm thấy sheet Excel gốc để đối chiếu nhân lực.';return;}
    const counts=ISTExcelImport.parseWorkforce(XLSX,sheet,current.name);
    if(counts){current.sourceWorkforce=counts;current.sourceWorkforceAssetPath=asset.path;current.sourceWorkforceError=null}
    else current.sourceWorkforceError='Không tìm thấy bảng nhân lực của Model trong Excel gốc.';
@@ -108,7 +114,7 @@ function removeSkillLevel(percent){if(!canEdit()||![...(model().skillLevels||[])
 function stationTime(s){return Math.max(0,Number(s.time??s.taktTime??s.tt)||0)}
 function stationHasTime(s){return [s?.time,s?.taktTime,s?.tt].some(value=>value!==null&&value!==undefined&&String(value).trim()!=='')}
 function stationCycle(s){return stationTime(s)/Math.max(1,+s.mp||0)}
-function calculateMetrics(rows){const sum=rows.reduce((n,x)=>n+stationTime(x),0),mp=rows.reduce((n,x)=>n+(+x.mp||0),0),computedNeck=Math.max(0,...rows.map(stationCycle)),source=model()?.lobSummary||{},neck=Number.isFinite(+source.neckTime)&&+source.neckTime>0?+source.neckTime:computedNeck,operationTime=Number.isFinite(+source.operationTime)&&+source.operationTime>0?+source.operationTime:sum,processCount=Number.isFinite(+source.processCount)&&+source.processCount>0?+source.processCount:rows.length,lob=neck&&processCount?operationTime/(processCount*neck):(Number.isFinite(+source.lob)?+source.lob:0);return{neck,sum:operationTime,mp,uph:Number.isFinite(+source.uph)?+source.uph:(neck?3600/neck:0),lob,processCount}}
+function calculateMetrics(rows){const active=(rows||[]).filter(x=>x.isActive!==false),hasRows=active.length>0,sum=active.reduce((n,x)=>n+stationTime(x),0),mp=active.reduce((n,x)=>n+(+x.mp||0),0),computedNeck=Math.max(0,...active.map(stationCycle)),source=model()?.lobSummary||{},neck=hasRows?computedNeck:(Number.isFinite(+source.neckTime)&&+source.neckTime>0?+source.neckTime:0),operationTime=hasRows?sum:(Number.isFinite(+source.operationTime)&&+source.operationTime>0?+source.operationTime:0),processCount=hasRows?active.length:(Number.isFinite(+source.processCount)&&+source.processCount>0?+source.processCount:0),lob=neck&&processCount?operationTime/(processCount*neck):(Number.isFinite(+source.lob)?+source.lob:0),uph=hasRows?(neck?3600/neck:0):(Number.isFinite(+source.uph)?+source.uph:(neck?3600/neck:0));return{neck,sum:operationTime,mp,uph,lob,processCount}}
 function metrics(){return calculateMetrics(model().processes)}
 function snapshot(){if(!canEdit())return;history.push(structuredClone(state));if(history.length>30)history.shift()}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}

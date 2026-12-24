@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.detect.outputs.backend }}
+      st_sync: ${{ steps.detect.outputs.st_sync }}
+      lob_mcp: ${{ steps.detect.outputs.lob_mcp }}
+      st_erp_preview: ${{ steps.detect.outputs.st_erp_preview }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,10 +34,30 @@ jobs:
         run: |
           if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase; then
-            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "st_sync=true" >> "$GITHUB_OUTPUT"
+            echo "lob_mcp=true" >> "$GITHUB_OUTPUT"
+            echo "st_erp_preview=true" >> "$GITHUB_OUTPUT"
           else
-            echo "backend=true" >> "$GITHUB_OUTPUT"
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase; then
+              echo "backend=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "backend=true" >> "$GITHUB_OUTPUT"
+            fi
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase/functions/st-sheet-sync; then
+              echo "st_sync=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "st_sync=true" >> "$GITHUB_OUTPUT"
+            fi
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase/functions/lob-mcp; then
+              echo "lob_mcp=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "lob_mcp=true" >> "$GITHUB_OUTPUT"
+            fi
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase/functions/st-erp-preview; then
+              echo "st_erp_preview=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "st_erp_preview=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
   migrate:
@@ -95,28 +118,17 @@ jobs:
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: psql "$SUPABASE_DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --file=supabase/verify_deployment_gate.sql
-      - name: Detect Edge Function changes
-        id: edge_changes
-        shell: bash
-        run: |
-          if git diff --quiet HEAD^ HEAD -- supabase/functions/st-sheet-sync; then
-            echo "st_sync=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "st_sync=true" >> "$GITHUB_OUTPUT"
-          fi
-          if git diff --quiet HEAD^ HEAD -- supabase/functions/lob-mcp; then
-            echo "lob_mcp=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "lob_mcp=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Deploy S/T Google Sheet sync function
-        if: steps.edge_changes.outputs.st_sync == 'true'
+        if: needs.changes.outputs.st_sync == 'true'
         # config.toml already sets verify_jwt=false. Use the current remote deploy syntax,
         # keep diagnostics visible, and fail the release if the synchronization backend is unavailable.
         run: supabase functions deploy st-sheet-sync --remote="$SUPABASE_PROJECT_REF" --yes --debug
       - name: Deploy published-only LOB MCP function
-        if: steps.edge_changes.outputs.lob_mcp == 'true'
+        if: needs.changes.outputs.lob_mcp == 'true'
         run: supabase functions deploy lob-mcp --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+      - name: Deploy Next ERP S/T sync function
+        if: needs.changes.outputs.st_erp_preview == 'true'
+        run: supabase functions deploy st-erp-preview --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
 
   test:
     name: Test application
