@@ -8,16 +8,7 @@ function fabricTypeCounts(items){
  const layers=new Map((doc.layoutDocument?.layers||[]).map(l=>[l.id,l]));
  const visible=(items||[]).filter(o=>o.visible!==false&&layers.get(o.layerId)?.visible!==false);
  const count=types=>visible.filter(o=>types.includes(o.type)).length;
- const normalized=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
- const role=s=>{
-  const name=normalized(s.name||s.stationName);
-  if(/\bLEADER\b/.test(name))return'leader';
-  if(/\bSUPPORT\b/.test(name))return'support';
-  if(/\bIQC\b/.test(name))return'iqc';
-  if(/\bOQC\b/.test(name))return'oqc';
-  if(/\bPQC\b/.test(name))return'pqc';
-  return'mp';
- };
+ const role=layoutStationRole;
  const roles={leader:0,support:0,mp:0,iqc:0,oqc:0,pqc:0};
  if(stations.length){
   for(const station of stations){
@@ -30,7 +21,7 @@ function fabricTypeCounts(items){
  }else{
   for(const person of visible){
    if(!['worker','worker-pink','worker-leader','worker-support'].includes(person.type)&&person.metadata?.factoryCategory!=='operator')continue;
-   const name=normalized(person.text||person.metadata?.factoryCategory||'');
+   const name=layoutRoleName(person.text||person.metadata?.factoryCategory||'');
    const key=person.type==='worker-leader'||/\bLEADER\b/.test(name)?'leader'
       :person.type==='worker-support'||/\bSUPPORT\b/.test(name)?'support'
       :/\bIQC\b/.test(name)?'iqc':/\bPQC\b/.test(name)?'pqc'
@@ -68,6 +59,16 @@ function resolvedLayoutSummaryCounts(auto,manual={}){
  const raw=manual.total,number=Number(raw);
  effective.total=Object.prototype.hasOwnProperty.call(manual,'total')&&raw!==null&&raw!==''&&Number.isInteger(number)&&number>=0?number:calculated;
  return effective;
+}
+function layoutRoleName(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()}
+function layoutStationRole(s){
+  const name=layoutRoleName(s.name||s.stationName);
+  if(/\bLEADER\b/.test(name))return'leader';
+  if(/\bSUPPORT\b/.test(name))return'support';
+  if(/\bIQC\b/.test(name))return'iqc';
+  if(/\bOQC\b/.test(name))return'oqc';
+  if(/\bPQC\b/.test(name))return'pqc';
+  return'mp';
 }
 function bindLayoutSummaryCards(){
  const box=$('shapeSummaryCards');if(!box||box.dataset.bound)return;
@@ -110,6 +111,8 @@ renderShapeSummary=function(items){
  const diff=source?observed.mp-source.mp:0;
  note.textContent=source?'Nhân lực theo Excel gốc · dòng '+source.sourceRow+(diff?' · MP công đoạn '+observed.mp+' khác MP nguồn '+source.mp+' ('+(diff>0?'+':'')+diff+'). Cần đối chiếu phân bổ công đoạn.':' · MP đã khớp.')+(source.sourceTotal!==undefined&&source.sourceTotal!==counts.total?' · Total nguồn '+source.sourceTotal+' khác tổng thành phần '+counts.total+'.':''):current.sourceWorkforceError||'Đang đối chiếu bảng nhân lực Excel gốc…';
  note.style.cssText='margin:0;padding:6px 12px;font-size:11px;color:'+(diff?'#9a650a':'#55748c');
+ globalThis.ISTOperations?.workforceNotice?.(note,source,observed,counts,layoutStationRole);
+ globalThis.ISTOperations?.showSaveState?.(current);
 
  for(const key of layoutSummaryKeys){
   const input=document.querySelector('[data-layout-summary="'+key+'"]');
