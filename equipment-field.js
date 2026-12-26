@@ -29,7 +29,7 @@
   const q=text(query).trim().toLocaleLowerCase('vi');
   return(current.processes||[]).map((station,index)=>({station,index,no:station.stt??index+1,state:status(station)})).filter(row=>{
    const searchable=[row.no,row.station.name,...readJigs(row.station).flatMap(jig=>[jig.name,jig.eqType,jig.type,jig.spec,jig.setupNote])].join(' ').toLocaleLowerCase('vi');
-   return(!q||searchable.includes(q))&&(filter==='all'||filter==='missing'&&row.state.key!=='specified'||filter===row.state.key);
+   return(!q||searchable.includes(q))&&(filter==='all'||filter==='jigs'&&readJigs(row.station).length>0||filter==='missing'&&row.state.key!=='specified'||filter===row.state.key);
   });
  }
  function summary(current){
@@ -103,7 +103,6 @@
    card('missing','Cần bổ sung',counts.missing,counts.missing?'Nhấn để lọc nhanh':'Hoàn tất thông số');
   strip.querySelectorAll('[data-eq-kpi]').forEach(button=>button.onclick=()=>{
    const target=button.dataset.eqKpi;
-   if(target==='jigs')return;
    filter=filter===target&&target!=='all'?'all':target;
    if($('eqFieldFilter'))$('eqFieldFilter').value=filter;
    renderField();
@@ -115,7 +114,7 @@
   const original=host.querySelector('.process-table-wrap');original.id='equipmentInventoryWrap';
   const kpis=document.createElement('div');kpis.id='eqKpiStrip';kpis.className='eq-kpi-strip';kpis.setAttribute('aria-label','Tổng quan trạng thái Jig & Thiết bị');
   const toolbar=document.createElement('div');toolbar.id='equipmentFieldToolbar';toolbar.className='eq-toolbar';
-  toolbar.innerHTML='<label class="eq-search"><span class="eq-sr-only">Tìm công đoạn / Jig / thông số</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="eqFieldSearch" type="search" placeholder="Tìm công đoạn, tên Jig, loại hoặc thông số…"></label><label class="eq-filter"><span class="eq-sr-only">Hiển thị</span><select id="eqFieldFilter"><option value="all">Tất cả công đoạn</option><option value="missing">Cần bổ sung thông tin</option><option value="empty">Chưa khai báo thiết bị</option><option value="specified">Đã nhập tên & thông số</option></select></label><span id="eqVisibleCount" class="eq-visible-count"></span><div class="eq-view-switch" role="group" aria-label="Chế độ Thiết bị & Jig"><button type="button" data-eq-view="field">Tổng quan</button><button type="button" data-eq-view="inventory">Chỉnh sửa dữ liệu</button></div>';
+  toolbar.innerHTML='<label class="eq-search"><span class="eq-sr-only">Tìm công đoạn / Jig / thông số</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="eqFieldSearch" type="search" placeholder="Tìm công đoạn, tên Jig, loại hoặc thông số…"></label><label class="eq-filter"><span class="eq-sr-only">Hiển thị</span><select id="eqFieldFilter"><option value="all">Tất cả công đoạn</option><option value="jigs">Có Jig / thiết bị</option><option value="missing">Cần bổ sung thông tin</option><option value="empty">Chưa khai báo thiết bị</option><option value="specified">Đã nhập tên & thông số</option></select></label><span id="eqVisibleCount" class="eq-visible-count"></span><div class="eq-view-switch" role="group" aria-label="Chế độ Thiết bị & Jig"><button type="button" data-eq-view="field">Tổng quan</button><button type="button" data-eq-view="inventory">Chỉnh sửa dữ liệu</button></div>';
   original.before(kpis,toolbar);
   const cards=document.createElement('div');cards.id='equipmentFieldCards';original.before(cards);
   toolbar.querySelector('input').oninput=e=>{query=e.target.value;renderField()};
