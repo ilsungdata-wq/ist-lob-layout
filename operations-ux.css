@@ -13,14 +13,14 @@
 #stInfoView .gap-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:0 0 10px}
 .gap-controls>div{display:flex;gap:3px;padding:3px;border-radius:10px;background:#e4ecf7}
 #stInfoView .gap-controls button{border-radius:8px;color:#344f70;font:600 13px/1.35 system-ui;padding:8px 14px}
-#stInfoView .gap-controls button[aria-pressed=true]{color:white;background:#103b6e;box-shadow:0 2px 4px #0e345525}
-#stInfoView .gap-controls .gap-warning{background:#fff5dc;color:#895100;border:1px solid #f2dcac}
+#stInfoView .gap-controls button[aria-pressed=true]{color:white!important;background:#103b6e;box-shadow:0 2px 4px #0e345525}
+#stInfoView .gap-controls .gap-warning{background:#fff5dc;color:#895100!important;border:1px solid #f2dcac}
 .gap-tiles{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
 #stInfoView .gap-tiles .gap-tile{display:grid;gap:3px;padding:14px 18px;border-radius:12px;text-align:left;line-height:1.4;font-family:inherit;border:1px solid #102d5318;transition:box-shadow .15s}
 #stInfoView .gap-tiles .gap-tile:hover{box-shadow:0 3px 12px #12365420;border-color:currentColor}
-#stInfoView .gap-tiles .gap-net{background:#103c70;color:white}
-#stInfoView .gap-tiles .gap-up{background:#e9f8f2;color:#076954}
-#stInfoView .gap-tiles .gap-down{background:#fff1f2;color:#ae283f}
+#stInfoView .gap-tiles .gap-net{background:#103c70;color:white!important}
+#stInfoView .gap-tiles .gap-up{background:#e9f8f2;color:#076954!important}
+#stInfoView .gap-tiles .gap-down{background:#fff1f2;color:#ae283f!important}
 .gap-tile span{font-weight:600;font-size:14px}
 .gap-tile small{font-weight:500;font-size:12px}
 .gap-tile em{float:right;font-style:normal}
@@ -59,7 +59,7 @@
 }
 @media(max-width:760px){
  #stInfoView #stManageData>div{right:auto;left:0}
- #stInfoView #stManageData[open]{flex-basis:100%}
+ #stInfoView #stManageData[open]{flex-basis:100%;grid-column:1/-1}
  #stInfoView #stManageData[open]>div{position:static;box-shadow:none;margin:4px 0}
  .gap-tiles{grid-template-columns:1fr 1fr;gap:7px}
  #stInfoView .gap-tiles .gap-tile{padding:10px}
@@ -74,8 +74,12 @@
  #stInfoView #gapList{padding:14px}
 }
 
+#stInfoView #stGo,#stInfoView .biz-cards article:first-child>button{color:white!important}
+#stInfoView .gap-controls [aria-pressed=true],#stInfoView .gap-warning{font-weight:600!important}
 /* Home and LOB */
-#lobSummaryView :is(.lob-summary-toolbar,header){max-width:1500px}
+#lobSummaryView :is(.lob-summary-toolbar,header){max-width:1500px!important}
+#lobSummaryView #lobOrder{width:auto;min-width:171px}
+@media(min-width:951px){#lobSummaryView .lob-display-controls{flex-wrap:nowrap}#lobSummaryView .lob-display-controls>*{flex:none}}
 #lobSummaryView .lob-summary-toolbar{align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:10px 14px;border:1px solid #dae4f0;border-radius:10px}
 .lob-display-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #lobSummaryView .lob-display-controls label{display:flex;gap:8px;align-items:center}
@@ -102,15 +106,15 @@
 #lobPriorities header span{margin-left:auto}
 .lob-priority-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .lob-priority{min-width:0;background:#f4f8fc;border:1px solid #dbe7ee;border-radius:8px}
-.lob-priority:first-child{background:#fff3f4;border-color:#f6dada}
+.lob-priority.is-neck{background:#fff3f4;border-color:#f6dada}
 .lob-priority button,.lob-missing button{cursor:pointer;border:0;font:600 13px system-ui;color:#153e69;background:transparent;border-radius:7px;padding:8px}
 .lob-priority button:hover,.lob-missing button:hover{box-shadow:inset 0 0 0 1px #185b9b}
 .lob-priority [data-priority]{flex:1;min-width:0}
 .lob-priority span{min-width:28px;padding:5px 3px;background:#dfebf6;color:#214b74;border-radius:6px}
 .lob-priority b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:13px}
 .lob-priority strong{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
-.lob-priority:first-child strong{color:#b62f45}
-.lob-priority:first-child span{background:#ffdadf;color:#a11f3c}
+.lob-priority.is-neck strong{color:#b62f45}
+.lob-priority.is-neck span{background:#ffdadf;color:#a11f3c}
 .lob-missing{flex-wrap:wrap;margin-top:8px;color:#8a5400;font-size:13px}
 .lob-missing button{padding:4px 10px;color:#825008;background:#fff2cd}
 #processTableBody tr.chart-selected td,.mobile-process-card.chart-selected{background:#fff1c2!important;box-shadow:inset 0 -2px #e59828}
@@ -139,6 +143,10 @@
 #overviewView .shapes-zone:is(:fullscreen,.layout-expanded) #layoutReferenceInline{flex:1 1 auto;min-height:150px!important;height:auto!important;max-height:none!important}
 #overviewView .shapes-zone:is(:fullscreen,.layout-expanded) .zone-heading{position:sticky;top:0;z-index:10;background:#fff}
 body.layout-editing #layoutFull{display:none!important}
+#overviewView .canvas-state #layoutSaveBadge:not([hidden]){display:inline-flex!important;align-items:center}
+#overviewView .canvas-state{flex-wrap:wrap;gap:8px}
+#mpComparison tr.mp-check td{background:#fff3cd;color:#795200;font-weight:700}
+#mpComparison .mp-hint{color:#764809;background:#fff6e1;padding:10px;border-radius:8px;line-height:1.5}
 #layoutSaveBadge{font:600 12px system-ui;background:#e7f6ef;color:#096347;padding:6px 10px;border-radius:7px}
 #layoutSaveBadge[data-state=waiting]{background:#fff2cd;color:#7b4a02}
 #layoutSaveBadge[data-state=error]{background:#ffebef;color:#a32740}
@@ -153,7 +161,7 @@ body.layout-editing #layoutFull{display:none!important}
 #mpComparison .mp-table{margin-top:10px;max-height:53dvh;overflow:auto}
 #mpComparison table{width:100%;text-align:left;font-size:13px;border-spacing:0}
 #mpComparison :is(td,th){border-bottom:1px solid #d7e6ee;padding:8px}
-#mpComparison th{background:#103c70;color:white;position:sticky;top:0}
+#mpComparison th{background:#103c70;color:white!important;position:sticky;top:0}
 #jigView.equipment-field-view #eqKpiStrip{grid-template-columns:repeat(6,minmax(0,1fr))}
 #eqKpiStrip .eq-kpi-card{cursor:pointer}
 #eqKpiStrip .eq-kpi-incomplete strong{color:#ae4206}

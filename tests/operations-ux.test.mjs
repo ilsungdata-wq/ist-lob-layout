@@ -107,3 +107,11 @@ test('layout distinguishes the saved revision from the version shown to viewers'
  assert.equal(ux.publication({...published,public:true}),'');
  assert.equal(ux.publication({...published,publishedRevision:null}),'');
 });
+
+test('staffing check flags Vision roles only when the source lists corresponding QC staffing',()=>{
+ const source={visionLaser:1,visionEnd:0};
+ assert.equal(ux.reviewVision({name:'VISION LASER CHECK'},source),true);
+ assert.equal(ux.reviewVision({name:'VISION END'},source),false);
+ assert.equal(ux.reviewVision({name:'LASER WELDING'},source),false);
+ assert.equal(ux.reviewVision({name:'VISION LASER CHECK'},{}),false);
+});

@@ -27,6 +27,11 @@
   return {total:active.length,missing:active.filter(r=>!(r.seconds>0)),
    top:active.filter(r=>r.seconds>0).sort((a,b)=>b.seconds-a.seconds||a.no-b.no).slice(0,3)};
  }
+ function reviewVision(station,source){
+  const name=String(station.name||station.stationName||'').toUpperCase();
+  return (source?.visionLaser>0&&/VISION[ _-]*LASER/.test(name))||
+   (source?.visionEnd>0&&/VISION[ _-]*END/.test(name));
+ }
  function publication(remote){
   if(!remote||remote.public||!remote.canEdit)return '';
   if(remote.status==='DRAFT')return 'pending';
@@ -34,7 +39,7 @@
   if(remote.publishedRevision==null||remote.revision==null)return '';
   return Number(remote.revision)===Number(remote.publishedRevision)?'published':'pending';
  }
- root.ISTOperations={targetOf,readTarget,homeRows,priorities,publication,
+ root.ISTOperations={targetOf,readTarget,homeRows,priorities,publication,reviewVision,
   saveTarget(value){try{localStorage.setItem(targetKey,String(targetOf(value)))}catch{ /* Session only. */ }}};
 })(globalThis);
 
@@ -74,7 +79,7 @@
   const no=r=>String(r.no).padStart(2,'0');
   const card=r=>{
    const link=linkAllowed&&linkedShape(current,r.station);
-   return `<div class="lob-priority"><button type="button" data-priority="${r.no}" title="${esc(r.station.name)}">
+   return `<div class="lob-priority${Math.abs(r.seconds-data.top[0].seconds)<.005?' is-neck':''}"><button type="button" data-priority="${r.no}" title="${esc(r.station.name)}">
     <span>${no(r)}</span><b>${esc(r.station.name)}</b><strong>${r.seconds.toLocaleString(root.ISTI18n?.language==='en'?'en-US':'vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2})} s</strong>
    </button>${link?`<button type="button" data-locate="${r.no}" aria-label="Layout · ${esc(r.station.name)}">Layout ↗</button>`:''}</div>`;
   };
@@ -119,18 +124,21 @@
  };
  api.workforceNotice=(note,source,observed,counts,role)=>{
   const mismatch=source&&(observed.mp!==source.mp||source.sourceTotal!=null&&source.sourceTotal!==counts.total);
-  note.classList.toggle('mp-alert',!!mismatch);
+  note.classList.toggle('mp-alert',!!mismatch||(!source&&!!model().sourceWorkforceError));
   if(!mismatch)return;
   const button=document.createElement('button');
   button.type='button';button.className='mp-review';button.textContent=tr('checkMp')+' ↗';
   note.append(' ',button);
   button.onclick=()=>{
    const dialog=$('mpComparison'),rows=model().processes.map((s,i)=>({s,no:i+1})).filter(({s})=>s.isActive!==false);
-   const list=rows.map(({s,no})=>`<tr><td>${no}</td><td>${esc(s.name||s.stationName||'—')}</td><td>${esc(role(s).toUpperCase())}</td><td>${Math.max(0,Number(s.mp??s.manpower)||0)}</td></tr>`).join('');
+   const review=s=>observed.mp!==source.mp&&role(s)==='mp'&&api.reviewVision(s,source);
+   const compare=rows.some(({s})=>review(s));
+   const list=rows.map(({s,no})=>`<tr class="${review(s)?'mp-check':''}"><td>${no}</td><td>${esc(s.name||s.stationName||'—')}</td><td>${esc(role(s).toUpperCase())}</td><td>${Math.max(0,Number(s.mp??s.manpower)||0)}</td></tr>`).join('');
    const diff=observed.mp-source.mp;
    dialog.querySelector('section').innerHTML=`<p>${esc(model().name)} · ${esc(model().version)} · Excel #${esc(source.sourceRow)}</p>
     <div><span>${text('MP nguồn','Source MP')} <b>${esc(source.mp)}</b></span><span>${text('MP công đoạn','Station MP')} <b>${observed.mp}</b></span><span>${text('Chênh lệch','Difference')} <b>${diff>0?'+':''}${diff}</b></span></div>
     ${source.sourceTotal!=null?`<p>${text('Tổng nguồn','Source total')}: ${esc(source.sourceTotal)} · ${text('Tổng Layout','Layout total')}: ${esc(counts.total)}</p>`:''}
+    ${compare?`<p class="mp-hint">${text('Kiểm tra nhóm Vision được tô vàng. Excel tính Vision vào QC, còn Layout đang tính các dòng này vào MP.','Check highlighted Vision stations. Excel counts these under QC, while the layout counts them under MP.')}</p>`:''}
     <div class="mp-table"><table><thead><tr><th>#</th><th>${text('Công đoạn','Station')}</th><th>${text('Nhóm','Role')}</th><th>${text('Người','People')}</th></tr></thead><tbody>${list}</tbody></table></div>`;
    dialog.showModal();
   };
