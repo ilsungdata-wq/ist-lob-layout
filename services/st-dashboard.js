@@ -1,3 +1,4 @@
+import {mountGapExplorer} from './gap-explorer.js';
 import {applyMassRules,buildModelTimeline,buildModelMassStages} from './st-model-timeline.js';
 const DAY=86400000,stamp=s=>Date.parse(s+'T00:00:00Z'),iso=t=>new Date(t).toISOString().slice(0,10);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -40,7 +41,7 @@ export function stDashboardCards(models,{modelDetail=false}={}){
  if(!models.length)return '<div class="stdash-empty">Không có dữ liệu trong bộ lọc đã chọn.</div>';
  if(!modelDetail){
   const unresolved=sum('unknownQty'),note=unresolved?num(unresolved)+' EA chưa xác định GAP · Chỉ cộng phần đã đối chiếu':'Theo Plan ERP trong kỳ đã chọn';
-  return `<article class="stdash-money-card stdash-gap-increase"><span>GAP tăng</span><strong class="positive">${signed(sum('up'))}</strong><small>Giá tăng so với lần trước × Plan giai đoạn</small></article><article class="stdash-money-card stdash-gap-decrease"><span>GAP giảm</span><strong class="negative">${signed(sum('down'))}</strong><small>Giá giảm so với lần trước × Plan giai đoạn</small></article><article class="stdash-money-card stdash-gap-net"><span>GAP ròng</span><strong class="${tone(sum('gap'))}">${signed(sum('gap'))}${unresolved?' *':''}</strong><small>${note}</small></article>`;
+  return `<button type="button" aria-haspopup="dialog" class="stdash-money-card stdash-gap-increase" data-gap-detail="up"><span>GAP tăng</span><strong class="positive">${signed(sum('up'))}</strong><small>Giá tăng so với lần trước × Plan giai đoạn</small></button><button type="button" aria-haspopup="dialog" class="stdash-money-card stdash-gap-decrease" data-gap-detail="down"><span>GAP giảm</span><strong class="negative">${signed(sum('down'))}</strong><small>Giá giảm so với lần trước × Plan giai đoạn</small></button><button type="button" aria-haspopup="dialog" class="stdash-money-card stdash-gap-net" data-gap-detail="net"><span>GAP ròng</span><strong class="${tone(sum('gap'))}">${signed(sum('gap'))}${unresolved?' *':''}</strong><small>So với giá liền trước · ${note}</small></button>`;
  }
 
  return `<article class="stdash-money-card"><span>GAP so giá khởi điểm mass</span><strong class="${tone(base)}">${signed(base)}${unknown?' *':''}</strong><small>${unknown?num(unknown)+' EA chưa xác định GAP · Chỉ cộng phần đã đối chiếu':'Giá trị tăng thêm theo Plan trong kỳ'}</small><div class="stdash-money-breakdown"><span class="positive">Tăng ${cash(sum('baseUp'))}</span><span class="negative">Giảm ${cash(sum('baseDown'))}</span></div></article><article class="stdash-money-card"><span>GAP giai đoạn mới nhất</span><strong class="${tone(latest)}">${signed(latest)}${models.some(m=>m.latestStage?.unknownQty)?' *':''}</strong><small>So với giá liền trước của từng Parent Code</small></article><article class="stdash-money-card"><span>Plan sản xuất mass</span><strong>${num(sum('massQty'))} <em>EA</em></strong><small>${models.length} Model · Chỉ tính giá &gt;1.000 đ</small></article>`;
@@ -79,11 +80,15 @@ export function createStDashboard({document:doc=globalThis.document,onCode=()=>{
  }
  function openModel(index,stage=null){current=models[index];if(!current)return;stageIndex=stage==null?Math.max(0,current.stages.length-1):Math.max(0,stage);const codePanel=$('stDashboardCodePanel');if(codePanel){codePanel.open=false;codePanel.hidden=true}renderModal();const d=dialog();if(!d.open)d.showModal();d.querySelector('[data-dashboard-close]').focus();}
  let context;
+ const preference={basis:'previous'};
  function updateMetrics(metrics,key){
-  if(context)renderBusiness(doc,models,context,metrics,key,openModel,onCode);
+  if(context){
+   renderBusiness(doc,models,context,metrics,key,openModel,onCode);
+   mountGapExplorer(doc,models,openModel,preference);
+  }
  }
  function render({periods,daily,filters,coverageText='',model='all',metrics=[],key=String,period='month'}){
-  if(dialog()?.open)dialog().close();current=null;models=buildStDashboardModels(periods,daily,filters).filter(m=>model==='all'||m.model_name===model);
+  if(dialog()?.open)dialog().close();if($('gapList')?.open)$('gapList').close();current=null;models=buildStDashboardModels(periods,daily,filters).filter(m=>model==='all'||m.model_name===model);
   $('stDashboardTotals').innerHTML=stDashboardCards(models);
   $('stErpModelTimeline').innerHTML=timelineHtml(models,filters.to);$('stErpModelSummary').innerHTML=models.length?summaryHtml(models):'<p class="stdash-empty">Không có Model trong bộ lọc.</p>';
   const coverage=$('stDashboardCoverage');coverage.textContent=coverageText;coverage.hidden=!coverageText;coverage.classList.toggle('incomplete',/chưa|Còn/.test(coverageText));
@@ -91,7 +96,9 @@ export function createStDashboard({document:doc=globalThis.document,onCode=()=>{
   bind($('stErpModelTimeline'));bind($('stErpModelSummary'));
   const d=dialog();d.querySelector('[data-dashboard-close]').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};
  }
- return {render,openModel,updateMetrics};
+ return {render,openModel,updateMetrics,refreshLanguage(){
+  if(context)mountGapExplorer(doc,models,openModel,preference);
+ }};
 }
 
 export function displayUph(value){
@@ -117,7 +124,6 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  const percent=n=>total?(100*n/total).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—';
  const card=(l,v,h)=>`<article><span>${l}</span><strong>${v}</strong><small>${h}</small><button type="button" aria-haspopup="dialog" aria-label="Giải thích ${l}">ⓘ</button></article>`;
  const cards=card('Doanh thu kế hoạch',cash(total),num(sum(r=>r.qty))+' EA · Giá > 1.000 đ')+
- card('Chênh lệch so giá gốc',signed(sum(r=>r.m.baseGap)),unknown?num(unknown)+' EA chưa xác định GAP':'So với giá sản xuất hàng loạt đầu tiên')+
  card('Doanh thu/người/giờ',hours?cash(sum(r=>r.hours?r.value:0)/hours):'—',rows.filter(r=>r.hours).length+'/'+rows.length+' model có Plan và đủ LOB')+
  card('Model đóng góp cao nhất',total?esc(rows[0].m.model_name):'—',total?percent(rows[0].value)+' doanh thu · '+cash(rows[0].value):'Chưa có kế hoạch');
  const byDay=period==='month'&&filters.from&&filters.from.slice(0,7)===filters.to.slice(0,7);
@@ -132,21 +138,14 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  const labelFor=t=>byDay?t.slice(8)+'/'+t.slice(5,7):t.length===7?t.slice(5)+'/'+t.slice(2,4):t;
  const millions=v=>v>0&&v<100000?'<0,1':(v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1});
  const chart=data.length?`<div class="st-columns" tabindex="0" aria-label="Doanh thu theo kỳ, triệu đồng">${data.map(([t,v])=>`<div title="${esc(t)} · ${cash(v)}"><div><i class="${v===peak?'peak':''}" style="height:${Math.max(0,100*v/peak)}%"><b>${esc(millions(v))}</b></i></div><span>${esc(labelFor(t))}</span></div>`).join('')}</div>`:'Chưa có dữ liệu trong kỳ.';
- const movement=rows.filter(r=>r.m.baseGap!==0);
- const gapSummary=[['Tăng',1],['Giảm',-1]].map(([label,sign])=>{
-  const group=movement.filter(r=>sign*r.m.baseGap>0);
-  return `<div><span>${label} · ${group.length} model</span><b class="${sign>0?'positive':'negative'}">${signed(group.reduce((s,r)=>s+r.m.baseGap,0))}</b></div>`;
- }).join('');
- const top=[...movement].sort((a,b)=>Math.abs(b.m.baseGap)-Math.abs(a.m.baseGap)).slice(0,6);
- const bars=top.map(({m,i})=>`<button type="button" class="biz-bar" data-open="${i}"><span>${esc(m.model_name)}</span><i><b style="width:${100*Math.abs(m.baseGap)/Math.max(1,Math.abs(top[0].m.baseGap))}%;background:${m.baseGap<0?'#dc4963':'#099b82'}"></b></i><strong class="${tone(m.baseGap)}">${signed(m.baseGap)}</strong></button>`).join('');
  const table=(head,body)=>`<div class="stdash-table-scroll"><table class="stdash-table"><thead><tr>${head.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
  const line=a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
  const btn=(i,v)=>`<button type="button" data-open="${i}">${esc(v)} ↗</button>`;
  function performance(list){
-  return '<article class="biz-list"><div class="biz-list-head"><h3>Hiệu quả từng model · '+list.length+'</h3><select aria-label="Sắp xếp model"><option value="value">Doanh thu cao nhất</option><option value="rate">DT/người/giờ cao nhất</option><option value="loss">GAP thấp nhất</option><option value="gain">GAP cao nhất</option><option value="name">Tên model A–Z</option></select></div><p>Chọn model để xem hành trình giá. UPH là số sản phẩm mỗi giờ. Bảng hiển thị số tròn, giờ công tính theo định mức gốc.</p>'+(!list.length?'<p>Không có dữ liệu. Hãy thử xóa lọc hoặc đổi kỳ.</p>':'')+
+  return '<article class="biz-list"><div class="biz-list-head"><h3>Hiệu quả từng model so với giá gốc · '+list.length+'</h3><select aria-label="Sắp xếp model"><option value="value">Doanh thu cao nhất</option><option value="rate">DT/người/giờ cao nhất</option><option value="loss">GAP thấp nhất</option><option value="gain">GAP cao nhất</option><option value="name">Tên model A–Z</option></select></div><p>Chọn model để xem hành trình giá. UPH là số sản phẩm mỗi giờ. Bảng hiển thị số tròn, giờ công tính theo định mức gốc.</p>'+(!list.length?'<p>Không có dữ liệu. Hãy thử xóa lọc hoặc đổi kỳ.</p>':'')+
   table(['Model','Kế hoạch (EA)','Giá TB/EA','Doanh thu kế hoạch','Tỷ trọng','Người SX + QC','UPH (SP/giờ)','DT/người/giờ','So giá gốc'],list.map(({m,i,qty,price,value,mp,uph,rate})=>line([btn(i,m.model_name),num(qty),price==null?'—':cash(price),cash(value),`<span class="biz-share">${percent(value)}<i style="width:${total?Math.max(0,Math.min(100,value*100/total)):0}%"></i></span>`,mp||'—',displayUph(uph),rate==null?'—':cash(rate),`<b class="${tone(m.baseGap)}">${signed(m.baseGap)}${m.baseUnknownQty?' *':''}</b>`])).join(''))+(unknown?'<p>* Chỉ cộng phần GAP đã xác định.</p>':'')+'</article>';
  }
- home.innerHTML=`<div class="biz-cards">${cards}</div><div class="biz-pair"><article class="biz-trend"><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · ${byDay?'Theo ngày':period==='quarter'?'Theo quý':period==='year'?'Theo năm':'Theo tháng'} · Chỉ hiển thị kỳ có dữ liệu</p>${chart}<details><summary>Xem số tiền từng kỳ</summary>${table(["Kỳ","Doanh thu kế hoạch"],data.map(([t,v])=>line([esc(t),cash(v)])).join(""))}</details></article><article><h3>Chênh lệch so giá gốc</h3><div class="st-net">${gapSummary}</div><p>Các model biến động nhiều nhất theo số tiền · Chọn để xem chi tiết</p>${bars||'Chưa ghi nhận chênh lệch.'}</article></div>${performance(rows)}`;
+ home.innerHTML=`<section class="gap-explorer"></section><div class="biz-pair"><article class="biz-trend"><h3>Doanh thu kế hoạch</h3><p>Triệu đồng · ${byDay?'Theo ngày':period==='quarter'?'Theo quý':period==='year'?'Theo năm':'Theo tháng'} · Chỉ hiển thị kỳ có dữ liệu</p>${chart}<details><summary>Xem số tiền từng kỳ</summary>${table(["Kỳ","Doanh thu kế hoạch"],data.map(([t,v])=>line([esc(t),cash(v)])).join(""))}</details></article><article class="gap-ranks"></article></div><div class="biz-cards">${cards}</div><div class="gap-help"><button type="button" data-base-explain>Cách tính chênh lệch so với giá gốc ⓘ</button></div>${performance(rows)}`;
  const popup=doc.createElement('dialog');
  popup.className='biz-explain';popup.setAttribute('aria-labelledby','bizTitle');
  home.append(popup);
@@ -159,7 +158,9 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
   'Một người tạo ra bao nhiêu doanh thu trong một giờ theo định mức? Lấy tổng doanh thu kế hoạch của các model đủ dữ liệu chia cho tổng giờ công chuẩn. Giờ công = sản lượng kế hoạch × số người sản xuất và QC ÷ sản lượng mỗi giờ. Dùng định mức LOB đã công bố. Đây không phải tiền lương.',
   'Model nào đóng góp nhiều nhất? Tỷ trọng = doanh thu kế hoạch của model ÷ tổng doanh thu kế hoạch trong bộ lọc × 100%. Tỷ trọng càng cao, tổng doanh thu càng phụ thuộc vào model đó.'
  ];
- home.querySelectorAll('.biz-cards button').forEach((button,k)=>button.onclick=()=>{
+ const buttons=[...home.querySelectorAll('.biz-cards button')];
+ buttons.splice(1,0,home.querySelector('[data-base-explain]'));
+ buttons.forEach((button,k)=>button.onclick=()=>{
   const list=[...rows];
   if(k===1)list.sort((a,b)=>Math.abs(b.m.baseGap)-Math.abs(a.m.baseGap));
   if(k===2)list.sort((a,b)=>(b.rate??-1)-(a.rate??-1));
@@ -186,7 +187,7 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
    extra+=`</div><p>Tổng tăng <b class="positive">${signed(sum(r=>r.m.baseUp))}</b> · Tổng giảm <b class="negative">${signed(sum(r=>r.m.baseDown))}</b></p>`;
    if(unknown)extra+='<p class="biz-warn">'+num(unknown)+' sản phẩm chưa tính vào GAP vì chưa xác định được giá gốc hoặc chưa đối chiếu được một mức giá duy nhất. Xem cột cuối để kiểm tra theo model.</p>';
   }
-  popup.innerHTML=`<div><header><h3 id="bizTitle">${headings[k]}</h3><button type="button" aria-label="Đóng giải thích">Đóng ×</button></header><p>${periodText} · ${rows.length} model</p><strong class="biz-total">${esc(button.closest('article').querySelector('strong').textContent)+(k===3&&total?' · '+percent(rows[0].value):'')}</strong><p>${explanations[k]}</p>${extra}<p>Chọn model để xem lịch sử giá và từng mã.</p>${table(headers,detail)}</div>`;
+  popup.innerHTML=`<div><header><h3 id="bizTitle">${headings[k]}</h3><button type="button" aria-label="Đóng giải thích">Đóng ×</button></header><p>${periodText} · ${rows.length} model</p><strong class="biz-total">${(k===1?signed(sum(r=>r.m.baseGap)):esc(button.closest('article').querySelector('strong').textContent))+(k===3&&total?' · '+percent(rows[0].value):'')}</strong><p>${explanations[k]}</p>${extra}<p>Chọn model để xem lịch sử giá và từng mã.</p>${table(headers,detail)}</div>`;
   popup.querySelector('header button').onclick=()=>popup.close();
   popup.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{popup.close();openModel(+b.dataset.open)});
   popup.showModal();popup.scrollTop=0;
@@ -194,8 +195,9 @@ function renderBusiness(doc,models,{daily,filters,period},metrics,key,openModel,
  rank.innerHTML=performance([...rows].sort((a,b)=>(b.rate??-1)-(a.rate??-1)));
  for(const panel of [home,rank]){
   const selector=panel.querySelector('.biz-list select'),body=panel.querySelector('.biz-list tbody');
+  if(!selector||!body)continue;
   selector.value=panel===rank?'rate':'value';
-  const headings=[...panel.querySelectorAll('th')].map(h=>h.textContent);
+  const headings=[...panel.querySelectorAll('.biz-list th')].map(h=>h.textContent);
   const items=[...body.rows].map(tr=>{
    [...tr.cells].forEach((cell,i)=>cell.dataset.label=headings[i]);
    return {tr,row:rows.find(r=>r.i===Number(tr.querySelector('button').dataset.open))};

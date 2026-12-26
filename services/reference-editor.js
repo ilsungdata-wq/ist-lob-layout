@@ -98,7 +98,7 @@
  async function save(){
   const editor=active;if(!editor?.working||editor.busy)return;
   if(editor.document!==model()||!canUpdate())return announce('Phiên bản hoặc quyền truy cập đã thay đổi. Đóng cửa sổ và mở lại.',true);
-  busy(editor,true);announce('Đang lưu ảnh…');
+  busy(editor,true);announce('Đang lưu ảnh…');root.ISTOperations?.showSaveState?.(editor.document,'saving');
   try{
    const blob=await new Promise(resolve=>editor.working.toBlob(resolve,'image/png'));if(!blob)throw Error('Không tạo được ảnh.');if(blob.size>MAX_BYTES)throw Error('Ảnh sau chỉnh sửa vượt 25 MB. Hãy cắt vùng layout nhỏ hơn.');
    const current=editor.document,draft=structuredClone(current),name=(editor.file?.name||'layout').replace(/\.[^.]+$/,'')+'.png',imageFile=new File([blob],name,{type:'image/png'});
@@ -121,10 +121,10 @@
    else{const saved=structuredClone(state);saved.models[currentKey]=draft;localStorage.setItem(STORAGE.state,JSON.stringify(saved))}
    if(editor.document===model()){
     for(const key of ['referenceAsset','referenceImage','referenceSourceAsset','referenceSourceData','referenceImageName','referenceWarnings','referenceEdit','_remote']){if(key in draft)current[key]=draft[key];else delete current[key]}
-    clearTimeout(saveTimer);hasUnsavedChanges=false;persistLocal();await renderExcelReference();$('saveState').innerHTML='<i></i>Đã lưu';
+    clearTimeout(saveTimer);hasUnsavedChanges=false;persistLocal();await renderExcelReference();$('saveState').innerHTML='<i></i>Đã lưu';root.ISTOperations?.showSaveState?.(current,'saved');
    }
    busy(editor,false);$('referenceEditorDialog').close();toast(current._remote?(editor.cropped?'Đã tự động lưu ảnh đã cắt. Bấm Pushlist để cập nhật bản xem.':'Đã lưu ảnh. Bấm Pushlist để cập nhật bản xem.'):'Đã lưu ảnh bản gốc.');
-  }catch(error){announce(error.userMessage||error.message,true);busy(editor,false)}
+  }catch(error){root.ISTOperations?.showSaveState?.(editor.document,'error');announce(error.userMessage||error.message,true);busy(editor,false)}
  }
  // The picker within the dialog always starts a new source document.
  document.addEventListener('change',event=>{if(event.target.id==='referenceUploadFile'&&active){active.newSource=true;active.requestedPage=1}},true);
