@@ -118,7 +118,7 @@ function calculateMetrics(rows){const active=(rows||[]).filter(x=>x.isActive!==f
 function metrics(){return calculateMetrics(model().processes)}
 function snapshot(){if(!canEdit())return;history.push(structuredClone(state));if(history.length>30)history.shift()}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
-async function request(url,options={}){const response=await fetch(url,{headers:{'content-type':'application/json',...(options.headers||{})},...options});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||'Không thể kết nối máy chủ.');return body}
+async function request(url,options={}){const response=await fetch(url,{headers:{'content-type':'application/json',...(options.headers||{})},...options});const body=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(body.error||'Không thể kết nối máy chủ.'),{status:response.status});return body}
 function readLocal(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function persistLocal(){const remote=!!globalThis.IST_LOB_CONFIG?.supabase?.url;try{if(remote)localStorage.removeItem(STORAGE.state);else localStorage.setItem(STORAGE.state,JSON.stringify(state));localStorage.setItem(STORAGE.current,currentKey)}catch{try{localStorage.removeItem(STORAGE.state);localStorage.setItem(STORAGE.current,currentKey)}catch{}if(!remote)toast('Bộ nhớ trình duyệt đã đầy. Hãy tải file sao lưu trước khi tiếp tục.')}}
 function enforcePublicVersion(){if(canAccessDrafts())return;const current=model(),published=Object.entries(state.models).find(([,m])=>norm(m.name)===norm(current.name)&&m.published);if(published)currentKey=published[0]}
@@ -244,7 +244,43 @@ function startDrag(e){
   const finish=()=>{el.onpointermove=null;el.onpointerup=null;el.onpointercancel=null;if(moved){selectedId=s.id;renderList();renderInspector();scheduleSave();toast('Đã cập nhật vị trí trạm')}};
   el.onpointerup=finish;el.onpointercancel=finish;
 }
-async function saveCurrent(module){const saveModule=module||({overview:'LAYOUT',processes:'LOB',jigs:'EQUIPMENT'}[activeView]||'LAYOUT');const allowed=saveModule==='LAYOUT'?canEditLayout():saveModule==='LOB'?canEditLob():canEditEquipment();if(!allowed){toast('Bạn không có quyền lưu dữ liệu ở chế độ hiện tại.');return}if(!hasUnsavedChanges&&model()?._remote)return model();clearTimeout(saveTimer);saveTimer=null;$('saveState').innerHTML='<i></i>Đang lưu…';const saving=model();globalThis.ISTOperations?.showSaveState?.(saving,'saving');try{if(persistenceBridge?.configured&&model()?._remote?.versionId){await persistenceBridge.saveCurrent(model(),saveModule)}else{const id=currentKey.includes('::')?currentKey:`${model().name}::${model().version}`;if(id!==currentKey){state.models[id]=model();delete state.models[currentKey];currentKey=id}for(const m of Object.values(state.models))if(m.name===model().name)m.isLatest=m===model();try{await request('./api/layouts',{method:'POST',body:JSON.stringify({id,data:model(),isLatest:true})})}catch{}}persistLocal();hasUnsavedChanges=false;$('saveState').innerHTML='<i></i>Đã lưu';globalThis.ISTOperations?.showSaveState?.(saving,'saved');return model()}catch(error){globalThis.ISTOperations?.showSaveState?.(saving,'error');const conflict=error.name==='RevisionConflictError'||/revision|updated by another/i.test(error.message);$('saveState').innerHTML=`<i></i>${conflict?'Xung đột lưu':'Lưu thất bại'}`;toast(error.userMessage||error.message);throw error}}
+async function saveCurrent(module,staged=null){
+ let saveModule=module||({overview:'LAYOUT',processes:'LOB',jigs:'EQUIPMENT'}[activeView]||'LAYOUT');
+ if(saveModule==='EQUIPMENT'&&!can('equipment.edit')&&can('jig.edit'))saveModule='JIG';
+ const allowed=saveModule==='LAYOUT'?canEditLayout():saveModule==='LOB'?canEditLob():canEditEquipment();
+ if(!allowed){toast('Bạn không có quyền lưu dữ liệu ở chế độ hiện tại.');return}
+ const saving=model(),payload=staged?.document||saving;
+ if(!staged&&!hasUnsavedChanges&&saving?._remote)return saving;
+ clearTimeout(saveTimer);saveTimer=null;$('saveState').innerHTML='<i></i>Đang lưu…';
+ globalThis.ISTOperations?.showSaveState?.(saving,'saving');
+ try{
+  if(staged&&saving._remote&&!persistenceBridge?.configured)throw Error('Chưa kết nối được phiên bản này với Supabase.');
+  if(persistenceBridge?.configured&&(saving._remote?.versionId||staged)){
+   await persistenceBridge.saveCurrent(payload,saveModule);
+  }else{
+   const id=currentKey.includes('::')?currentKey:`${saving.name}::${saving.version}`;
+   if(id!==currentKey){state.models[id]=saving;delete state.models[currentKey];currentKey=id}
+   for(const m of Object.values(state.models))if(m.name===saving.name)m.isLatest=m===saving;
+   try{await request('./api/layouts',{method:'POST',body:JSON.stringify({id,data:payload,isLatest:true})})}catch(error){
+    // Static development builds have no layouts endpoint and persist locally.
+    if(staged&&![404,405].includes(error.status))throw error;
+   }
+  }
+  // Keep a dialog draft out of the live model until its revision has been accepted.
+  if(staged){
+   if(model()!==saving)throw Error('Model đã thay đổi. Hãy tải lại phiên bản vừa lưu.');
+   staged.apply();
+   if(payload._remote)saving._remote=payload._remote;
+  }
+  persistLocal();hasUnsavedChanges=false;$('saveState').innerHTML='<i></i>Đã lưu';
+  globalThis.ISTOperations?.showSaveState?.(saving,'saved');return saving;
+ }catch(error){
+  globalThis.ISTOperations?.showSaveState?.(saving,'error');
+  const conflict=error.name==='RevisionConflictError'||/revision|updated by another/i.test(error.message);
+  $('saveState').innerHTML=`<i></i>${conflict?'Xung đột lưu':'Lưu thất bại'}`;
+  toast(error.userMessage||error.message);throw error;
+ }
+}
 function scheduleSave(){for(const station of model()?.processes||[])if(station.jigNotApplicable&&station.jigs?.length)delete station.jigNotApplicable;hasUnsavedChanges=true;globalThis.ISTOperations?.showSaveState?.(model(),'changed');persistLocal();$('saveState').innerHTML='<i></i>Thay đổi chưa lưu';if(typeof recordAudit==='function')recordAudit('Thay đổi chưa lưu',model().name,null,null);clearTimeout(saveTimer);saveTimer=null}
 async function downloadTemplate(){try{await downloadTabWorkbook('layout')}catch(error){toast(error.message)}}
 function parseCSV(text){const rows=[];let row=[],cell='',quote=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quote&&n==='"'){cell+='"';i++}else if(c==='"')quote=!quote;else if(c===','&&!quote){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!quote){if(c==='\r'&&n==='\n')i++;row.push(cell);if(row.some(Boolean))rows.push(row);row=[];cell=''}else cell+=c}row.push(cell);if(row.some(Boolean))rows.push(row);return rows}
@@ -302,11 +338,69 @@ function registerTools(){const c=document.modelContext;if(!c?.registerTool)retur
 const permissionCapabilities=['layout.view','layout.edit','lob.view','lob.edit','tt.measure','equipment.view','equipment.edit','jig.edit','excel.import','model.create','model.manage','model.delete','version.create','version.manage','version.delete','version.publish','history.view','history.restore','permission.manage'];
 let permissionCache={profiles:[],grants:[]};
 function permissionScope(){return{userId:$('permissionUser').value,modelId:$('permissionModel').value||null,versionId:$('permissionVersion').value||null}}
-function permissionUnknownMessage(){return document.documentElement.lang==='en'?'This account does not exist in the system yet. The user must sign in at least once before permissions can be assigned.':'Tài khoản này chưa tồn tại trên hệ thống. Người dùng cần đăng nhập ít nhất một lần trước khi được phân quyền.'}
-function resolvePermissionEmail(){const email=$('permissionEmail').value.trim().toLowerCase(),profile=permissionCache.profiles.find(p=>String(p.email||'').trim().toLowerCase()===email&&p.global_role!=='ADMIN');$('permissionUser').value=profile?.id||'';$('permissionAccountActive').disabled=!profile;$('addEditorBtn').disabled=!profile;if(!profile){$('permissionAccountActive').checked=false;document.querySelectorAll('#permissionCapabilities input').forEach(input=>{input.checked=false;input.disabled=true});$('permissionStatus').textContent=email?permissionUnknownMessage():'Nhập email tài khoản đã đăng ký để phân quyền.';return null}document.querySelectorAll('#permissionCapabilities input').forEach(input=>input.disabled=false);refreshPermissionChecks();return profile}
-function refreshPermissionChecks(){const scope=permissionScope(),profile=permissionCache.profiles.find(p=>p.id===scope.userId);$('permissionAccountActive').checked=profile?.is_active!==false;document.querySelectorAll('#permissionCapabilities input').forEach(input=>{input.checked=permissionCache.grants.some(g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId&&g.capability===input.value&&g.is_active)});$('permissionStatus').textContent=scope.userId?'Chọn quyền rồi nhấn Lưu phân quyền.':'Nhập email tài khoản đã đăng ký để phân quyền.'}
+function permissionUnknownMessage(){
+ return document.documentElement.lang==='en'?'This account does not exist in the system yet. Create or invite the user in Supabase Auth, then reopen Permissions.':'Tài khoản này chưa tồn tại trên hệ thống. Hãy tạo hoặc mời người dùng trong Supabase Auth, rồi mở lại Phân quyền.';
+}
+function permissionProfileForEmail(){
+ const email=$('permissionEmail').value.trim().toLowerCase();
+ return email&&permissionCache.profiles.find(p=>String(p.email||'').trim().toLowerCase()===email);
+}
+function resolvePermissionEmail(){
+ const account=permissionProfileForEmail(),admin=account?.global_role==='ADMIN',profile=admin?null:account;
+ const changed=$('permissionUser').value!==(profile?.id||'');
+ $('permissionUser').value=profile?.id||'';
+ $('permissionAccountActive').disabled=$('addEditorBtn').disabled=!profile;
+ document.querySelectorAll('#permissionCapabilities input').forEach(input=>{
+  input.disabled=!profile;
+  if(!profile)input.checked=false;
+ });
+ if(!profile){
+  $('permissionAccountActive').checked=false;
+  $('permissionStatus').textContent=admin?'ADMIN đã có toàn quyền.':$('permissionEmail').value.trim()?permissionUnknownMessage():'Nhập email tài khoản đã đăng ký để phân quyền.';
+  return null;
+ }
+ if(changed)refreshPermissionChecks();
+ return profile;
+}
+function refreshPermissionChecks(){const scope=permissionScope(),profile=permissionCache.profiles.find(p=>p.id===scope.userId);$('permissionAccountActive').checked=profile?.is_active!==false;document.querySelectorAll('#permissionCapabilities input').forEach(input=>{input.checked=permissionCache.grants.some(g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId&&g.capability===input.value&&g.is_active)});$('permissionStatus').textContent=scope.userId?(scope.versionId?'Quyền xem Model phải được cấp ở phạm vi Model hoặc tất cả Model.':'Để sửa Jig, chọn equipment.view và jig.edit. Các ô bên trên chỉ thể hiện quyền cấp trực tiếp ở phạm vi đã chọn.'):'Nhập email tài khoản đã đăng ký để phân quyền.'}
 async function openPermissions(){if(!persistenceBridge?.configured||!can('permission.manage'))return;permissionCache=await persistenceBridge.permissionData();const profiles=permissionCache.profiles.filter(p=>p.global_role!=='ADMIN');$('permissionEmailOptions').innerHTML=profiles.map(p=>`<option value="${esc(p.email)}">${p.is_active?'Đang hoạt động':'Đã vô hiệu'}</option>`).join('');$('permissionEmail').value='';$('permissionUser').value='';const uniqueModels=new Map(Object.values(state.models).filter(m=>m._remote?.modelId).map(m=>[m._remote.modelId,m]));$('permissionModel').innerHTML='<option value="">Tất cả Model</option>'+[...uniqueModels].map(([id,m])=>`<option value="${esc(id)}">${esc(m.name)}</option>`).join('');$('permissionCapabilities').innerHTML=permissionCapabilities.map(value=>`<label><input type="checkbox" value="${value}" disabled> ${value}</label>`).join('');const syncVersions=()=>{const id=$('permissionModel').value;$('permissionVersion').innerHTML='<option value="">Tất cả Version trong phạm vi</option>'+Object.values(state.models).filter(m=>id&&m._remote?.modelId===id).map(m=>`<option value="${esc(m._remote.versionId)}">${esc(m.version)} · ${esc(m._remote.status||'')}</option>`).join('');if($('permissionUser').value)refreshPermissionChecks()};$('permissionModel').onchange=syncVersions;$('permissionVersion').onchange=()=>{if($('permissionUser').value)refreshPermissionChecks()};$('permissionEmail').oninput=resolvePermissionEmail;$('permissionEmail').onchange=resolvePermissionEmail;syncVersions();resolvePermissionEmail();$('editorsDialog').showModal();setTimeout(()=>$('permissionEmail').focus(),0)}
-async function savePermissions(event){event.preventDefault();const profile=resolvePermissionEmail(),scope=permissionScope();if(!profile||!scope.userId){$('permissionStatus').textContent=permissionUnknownMessage();return}const selected=new Set([...document.querySelectorAll('#permissionCapabilities input:checked')].map(x=>x.value)),matches=g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId,current=new Map(permissionCache.grants.filter(matches).map(g=>[g.capability,!!g.is_active])),changes=permissionCapabilities.filter(name=>(current.get(name)||false)!==selected.has(name));$('addEditorBtn').disabled=true;$('permissionStatus').textContent='Đang lưu và kiểm tra lại trên Supabase…';try{if(profile.is_active!==$('permissionAccountActive').checked)await persistenceBridge.setProfileActive(scope.userId,$('permissionAccountActive').checked);for(const capabilityName of changes)await persistenceBridge.setCapability({...scope,capability:capabilityName,active:selected.has(capabilityName)});permissionCache=await persistenceBridge.permissionData();const persisted=new Set(permissionCache.grants.filter(matches).filter(g=>g.is_active).map(g=>g.capability)),valid=permissionCapabilities.every(name=>persisted.has(name)===selected.has(name));if(!valid)throw new Error('Supabase chưa phản ánh đầy đủ quyền vừa lưu.');refreshPermissionChecks();$('permissionStatus').textContent=`Đã lưu và xác minh ${selected.size} quyền cho ${profile.email} trên Supabase.`;toast('Đã lưu phân quyền')}catch(error){$('permissionStatus').textContent='Lưu thất bại: '+error.message;toast(error.message)}finally{$('addEditorBtn').disabled=false}}async function openRemoteHistory(){if(!persistenceBridge?.configured||!can('history.view'))return toast('Bạn không có quyền xem lịch sử.');try{const rows=await persistenceBridge.history(model());$('auditList').innerHTML=rows.length?rows.map(row=>`<article class="audit-row"><div><b>Revision ${row.revision}</b> · ${esc(row.module)} · ${esc(row.action)}</div><small>${new Date(row.created_at).toLocaleString('vi-VN')} · ${esc(row.user_email||row.user_id||'Hệ thống')}</small><div class="audit-actions"><button class="btn" type="button" data-preview-history="${row.id}">Preview</button>${can('version.delete')?`<button class="btn danger" type="button" data-delete-history="${row.id}" data-revision="${row.revision}">Xóa</button>`:''}${can('history.restore')?`<button class="btn primary" type="button" data-restore-history="${row.id}" data-revision="${row.revision}">Restore</button>`:''}</div></article>`).join(''):'<p>Chưa có lịch sử lưu.</p>';document.querySelectorAll('[data-preview-history]').forEach(button=>button.onclick=()=>{const row=rows.find(x=>x.id===button.dataset.previewHistory);alert(`Revision ${row.revision}\n${row.module} · ${row.action}\n${JSON.stringify(row.snapshot,null,2).slice(0,3000)}`)});document.querySelectorAll('[data-delete-history]').forEach(button=>button.onclick=async()=>{if(!confirm(`Xóa vĩnh viễn Revision ${button.dataset.revision}? Không thể khôi phục revision này.`))return;try{await persistenceBridge.deleteHistory(model(),button.dataset.deleteHistory);openRemoteHistory();toast(`Đã xóa Revision ${button.dataset.revision}`)}catch(error){toast(error.message)}});document.querySelectorAll('[data-restore-history]').forEach(button=>button.onclick=async()=>{if(!confirm(`Khôi phục Revision ${button.dataset.revision}? Thao tác này sẽ tạo một Revision mới và giữ nguyên lịch sử cũ.`))return;try{await persistenceBridge.restoreHistory(model(),button.dataset.restoreHistory);hasUnsavedChanges=false;$('auditDialog').close();toast('Đã khôi phục thành Revision mới')}catch(error){toast(error.message)}});$('auditDialog').showModal()}catch(error){toast(error.message)}}
+async function savePermissions(event){
+ event.preventDefault();
+ const form=$('editorsForm'),status=$('permissionStatus');
+ if(form.getAttribute('aria-busy')==='true'||!persistenceBridge?.configured||!can('permission.manage'))return;
+ // Check the identity without reloading the saved checkboxes over the admin's edits.
+ const profile=permissionProfileForEmail(),scope=permissionScope();
+ if(!profile||profile.global_role==='ADMIN'||profile.id!==scope.userId){resolvePermissionEmail();return}
+ const active=$('permissionAccountActive').checked;
+ const selected=new Set([...document.querySelectorAll('#permissionCapabilities input:checked')].map(x=>x.value));
+ const matches=g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId;
+ const current=new Map(permissionCache.grants.filter(matches).map(g=>[g.capability,!!g.is_active]));
+ const changes=permissionCapabilities.filter(name=>(current.get(name)||false)!==selected.has(name));
+ if(!changes.length&&profile.is_active===active){status.textContent='Không có thay đổi quyền cần lưu.';return}
+ const controls=[...form.querySelectorAll('input:enabled,select:enabled,button:enabled')];
+ form.setAttribute('aria-busy','true');
+ controls.forEach(control=>control.disabled=true);
+ status.textContent='Đang lưu và kiểm tra lại trên Supabase…';
+ try{
+  if(profile.is_active!==active)await persistenceBridge.setProfileActive(scope.userId,active);
+  for(const capabilityName of changes)await persistenceBridge.setCapability({...scope,capability:capabilityName,active:selected.has(capabilityName)});
+  permissionCache=await persistenceBridge.permissionData();
+  const saved=permissionCache.profiles.find(p=>p.id===scope.userId);
+  const persisted=new Set(permissionCache.grants.filter(matches).filter(g=>g.is_active).map(g=>g.capability));
+  if(saved?.is_active!==active||!permissionCapabilities.every(name=>persisted.has(name)===selected.has(name)))throw new Error('Supabase chưa phản ánh đầy đủ quyền vừa lưu.');
+  refreshPermissionChecks();
+  status.textContent=`Đã lưu và xác minh ${selected.size} quyền cho ${profile.email} trên Supabase.`;
+  toast('Đã lưu phân quyền');
+ }catch(error){
+  // Each capability is a separate request. Show the real scope even after a partial failure.
+  try{permissionCache=await persistenceBridge.permissionData();refreshPermissionChecks()}catch{}
+  status.textContent='Chưa lưu đủ quyền. '+error.message;
+ }finally{
+  form.removeAttribute('aria-busy');
+  controls.forEach(control=>control.disabled=false);
+ }
+}
+async function openRemoteHistory(){if(!persistenceBridge?.configured||!can('history.view'))return toast('Bạn không có quyền xem lịch sử.');try{const rows=await persistenceBridge.history(model());$('auditList').innerHTML=rows.length?rows.map(row=>`<article class="audit-row"><div><b>Revision ${row.revision}</b> · ${esc(row.module)} · ${esc(row.action)}</div><small>${new Date(row.created_at).toLocaleString('vi-VN')} · ${esc(row.user_email||row.user_id||'Hệ thống')}</small><div class="audit-actions"><button class="btn" type="button" data-preview-history="${row.id}">Preview</button>${can('version.delete')?`<button class="btn danger" type="button" data-delete-history="${row.id}" data-revision="${row.revision}">Xóa</button>`:''}${can('history.restore')?`<button class="btn primary" type="button" data-restore-history="${row.id}" data-revision="${row.revision}">Restore</button>`:''}</div></article>`).join(''):'<p>Chưa có lịch sử lưu.</p>';document.querySelectorAll('[data-preview-history]').forEach(button=>button.onclick=()=>{const row=rows.find(x=>x.id===button.dataset.previewHistory);alert(`Revision ${row.revision}\n${row.module} · ${row.action}\n${JSON.stringify(row.snapshot,null,2).slice(0,3000)}`)});document.querySelectorAll('[data-delete-history]').forEach(button=>button.onclick=async()=>{if(!confirm(`Xóa vĩnh viễn Revision ${button.dataset.revision}? Không thể khôi phục revision này.`))return;try{await persistenceBridge.deleteHistory(model(),button.dataset.deleteHistory);openRemoteHistory();toast(`Đã xóa Revision ${button.dataset.revision}`)}catch(error){toast(error.message)}});document.querySelectorAll('[data-restore-history]').forEach(button=>button.onclick=async()=>{if(!confirm(`Khôi phục Revision ${button.dataset.revision}? Thao tác này sẽ tạo một Revision mới và giữ nguyên lịch sử cũ.`))return;try{await persistenceBridge.restoreHistory(model(),button.dataset.restoreHistory);hasUnsavedChanges=false;$('auditDialog').close();toast('Đã khôi phục thành Revision mới')}catch(error){toast(error.message)}});$('auditDialog').showModal()}catch(error){toast(error.message)}}
 window.ISTAppHost={
  register(bridge){persistenceBridge=bridge;this.wirePersistence(bridge)},
  session:()=>session,

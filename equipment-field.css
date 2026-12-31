@@ -345,7 +345,7 @@
 .eq-compact-table .eq-col-jig{width:27%}
 .eq-compact-table .eq-col-spec{width:auto}
 .eq-compact-table .eq-col-state{width:128px}
-.eq-compact-table .eq-col-status{width:68px}
+.eq-compact-table .eq-col-status{width:84px}
 .eq-compact-table.eq-no-inventory .eq-col-process{width:48%}
 .eq-compact-table.eq-no-inventory .eq-col-jig{width:20%}
 .eq-compact-table th{
@@ -467,12 +467,12 @@
 .eq-state-missing{background:var(--eq-amber-soft);color:var(--eq-amber);border-color:#f2d299}
 .eq-state-empty{background:#f0f4f8;color:#5c7288;border-color:#dce5ee}
 
-.eq-compact-table .eq-open-cell{padding:0 10px;text-align:right}
+.eq-compact-table .eq-open-cell{padding:0 8px;text-align:right}
 .eq-row-open{
   display:inline-flex;
   align-items:center;
   gap:4px;
-  padding:2px 7px;
+  padding:1px 6px;
   border-radius:6px;
   color:#2b63a3;
   background:#edf4fc;
@@ -605,6 +605,57 @@
 .eq-detail-navigation .btn:hover:not(:disabled){background:#eef4fc;border-color:#93b4d8}
 .eq-detail-navigation .btn:disabled{opacity:.4;cursor:default}
 
+
+/* In-place station naming keeps the LOB context and save controls visible. */
+.eq-station-dialog{
+  --eq-blue:#1d5fa7;
+  --eq-amber:#985400;
+  --eq-amber-soft:#fff6e5;
+  --eq-emerald:#0f735d;
+  --eq-emerald-soft:#e8f7f2;
+}
+.eq-station-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.eq-station-dialog .eq-detail-heading,.eq-station-dialog .eq-detail-navigation{flex:none}
+.eq-detail-heading b{overflow-wrap:anywhere}
+.eq-detail-heading .btn{flex:none}
+#eqStationDetailContent{overflow:auto;overscroll-behavior:contain}
+.eq-quick-dialog{width:min(790px,94vw)}
+.eq-quick-dialog:has(.eq-setup-details[open]){width:min(1080px,94vw)}
+.eq-quick-form{padding:16px 18px}
+.eq-quick-form .eq-name-head,.eq-quick-form .eq-name-row{
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr) 122px 32px;
+  gap:10px;
+  align-items:center;
+}
+.eq-name-head{font-size:12px;color:#536c85;font-weight:700;margin-bottom:6px}
+.eq-name-list{display:grid;gap:9px}
+.eq-name-no{color:#5b7187;font-weight:650;font-size:13px;font-variant-numeric:tabular-nums}
+.eq-quick-form .eq-name-row :is(input,select){
+  min-width:0;width:100%;height:40px;margin:0;border:1px solid #bccddf;border-radius:8px;
+  padding:7px 10px;font:inherit;font-size:14px!important;color:#153550;background:#fff
+}
+.eq-quick-form .eq-name-row input:focus{outline:0;border-color:#2571c1;box-shadow:0 0 0 3px #2571c11f}
+.eq-quick-form .eq-name-row .eq-type{justify-self:start;max-width:100%;overflow-wrap:anywhere}
+.eq-quick-form [data-eq-remove]{width:32px;height:34px;border:0;font-size:20px;border-radius:7px;color:#934532;background:#fff3f0;cursor:pointer}
+.eq-quick-form [data-eq-remove]:hover{background:#ffe1db}
+.eq-quick-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}
+.eq-quick-actions .btn{border:1px solid #bbd4ef!important;background:#eff6ff;color:#184e8c!important;border-radius:8px;font-size:13px;font-weight:700!important;padding:8px 12px}
+.eq-quick-actions .btn:hover{background:#deedff}
+.eq-quick-form p{font-size:13px;color:#734a11;margin:12px 0 0}
+.eq-quick-form p:empty{display:none}
+.eq-quick-form #eqQuickMessage{color:#963d21;overflow-wrap:anywhere}
+.eq-quick-form #eqQuickMessage[data-success]{color:#09644b}
+.eq-setup-details summary{background:#f7fafe;padding:13px 18px;border-top:1px solid #dce6f1;font-size:13px;font-weight:650;cursor:pointer;color:#315273}
+.eq-quick-dialog .eq-station-actions{padding:7px 18px}
+.eq-detail-navigation #eqDetailPosition{margin-right:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eq-detail-navigation [data-eq-save][hidden]{display:none}
+.eq-detail-navigation .btn[data-eq-save]{color:#fff!important;font-weight:700!important;background:#19599e;border-color:#19599e!important}
+.eq-detail-navigation .btn[data-eq-save]:hover:not(:disabled){background:#103f78;border-color:#103f78}
+.eq-quick-dialog .eq-detail-navigation .btn{min-height:38px}
+.eq-quick-dialog [data-eq-next]:not(:disabled),.eq-quick-dialog .eq-link{color:#185393!important;font-weight:600!important}
+.eq-quick-dialog [data-eq-remove]{color:#963d21!important;font-size:20px!important}
+
 .eq-edit-dialog,.eq-print-dialog,.eq-photo-dialog{border:1px solid #c5d4e0;border-radius:14px;padding:24px;color:#17364f;background:#fff;max-width:calc(100vw - 24px);max-height:90dvh;box-shadow:0 24px 70px rgba(15,45,70,.28)}
 .eq-edit-dialog::backdrop,.eq-print-dialog::backdrop,.eq-photo-dialog::backdrop{background:rgba(15,35,54,.45);backdrop-filter:blur(3px)}
 .eq-edit-dialog{width:760px}.eq-edit-dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}.eq-dialog-kicker{font-size:11px;font-weight:800;letter-spacing:.12em;color:#1d5fa7}.eq-edit-dialog h2{font-size:20px;line-height:1.4;margin:5px 0;overflow-wrap:anywhere}.eq-close{border:0;background:#edf2f6;border-radius:8px;font-size:24px;cursor:pointer;padding:0 10px}
@@ -699,4 +750,21 @@
   .eq-edit-dialog footer{flex-wrap:wrap}
   .eq-detail-navigation{gap:8px}
   .eq-detail-navigation .btn{font-size:12px;padding:7px 10px}
+  .eq-quick-dialog{padding:12px;width:96vw}
+  .eq-quick-dialog .eq-detail-heading{gap:8px}
+  .eq-quick-dialog .eq-detail-heading b{font-size:15px}
+  .eq-quick-dialog .eq-station-head{gap:8px}
+  .eq-quick-dialog .eq-station-head h2{font-size:15px}
+  .eq-quick-dialog .eq-status{margin-left:52px;white-space:normal}
+  .eq-quick-form{padding:12px}
+  .eq-quick-form .eq-name-head,.eq-quick-form .eq-name-row{grid-template-columns:20px minmax(0,1fr) 32px;gap:6px}
+  .eq-quick-form .eq-name-head span:last-child{display:none}
+  .eq-quick-form .eq-name-row input{font-size:16px!important;grid-column:2/-1}
+  .eq-quick-form .eq-name-row:has([data-eq-remove]) input{grid-column:2/3}
+  .eq-name-row [data-eq-remove]{grid-area:1/3}
+  .eq-quick-form .eq-name-row :is(.eq-type,select){grid-row:2;grid-column:2;justify-self:start}
+  .eq-quick-form .eq-name-row select{max-width:154px;height:36px}
+  .eq-quick-dialog .eq-detail-navigation{gap:6px;margin-top:12px;flex-wrap:wrap}
+  .eq-quick-dialog .eq-detail-navigation .btn{padding:7px 9px;min-height:40px}
+  .eq-quick-dialog .eq-detail-navigation #eqDetailPosition{font-size:12px}
 }
