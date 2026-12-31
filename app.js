@@ -258,7 +258,10 @@ async function saveCurrent(module,staged=null){
  try{
   if(staged&&saving._remote&&!persistenceBridge?.configured)throw Error('Chưa kết nối được phiên bản này với Supabase.');
   if(persistenceBridge?.configured&&(saving._remote?.versionId||staged)){
-   await persistenceBridge.saveCurrent(payload,saveModule);
+   const equipment=activeView==='jigs'&&(stationRename||saveModule==='JIG'||saveModule==='EQUIPMENT');
+   if(equipment&&hasUnsavedChanges&&typeof pendingEditView!=='undefined'&&pendingEditView&&pendingEditView!=='jigs')
+    throw Error('Hãy lưu các thay đổi ở màn trước rồi quay lại Thiết bị & Jig.');
+   await persistenceBridge.saveCurrent(payload,saveModule,equipment?{renameId:staged?.renameId}:null);
   }else{
    const id=currentKey.includes('::')?currentKey:`${saving.name}::${saving.version}`;
    if(id!==currentKey){state.models[id]=saving;delete state.models[currentKey];currentKey=id}
@@ -283,7 +286,8 @@ async function saveCurrent(module,staged=null){
   toast(error.userMessage||error.message);throw error;
  }
 }
-function scheduleSave(){for(const station of model()?.processes||[])if(station.jigNotApplicable&&station.jigs?.length)delete station.jigNotApplicable;hasUnsavedChanges=true;globalThis.ISTOperations?.showSaveState?.(model(),'changed');persistLocal();$('saveState').innerHTML='<i></i>Thay đổi chưa lưu';if(typeof recordAudit==='function')recordAudit('Thay đổi chưa lưu',model().name,null,null);clearTimeout(saveTimer);saveTimer=null}
+let pendingEditView=null;
+function scheduleSave(){if(!hasUnsavedChanges)pendingEditView=activeView;for(const station of model()?.processes||[])if(station.jigNotApplicable&&station.jigs?.length)delete station.jigNotApplicable;hasUnsavedChanges=true;globalThis.ISTOperations?.showSaveState?.(model(),'changed');persistLocal();$('saveState').innerHTML='<i></i>Thay đổi chưa lưu';if(typeof recordAudit==='function')recordAudit('Thay đổi chưa lưu',model().name,null,null);clearTimeout(saveTimer);saveTimer=null}
 async function downloadTemplate(){try{await downloadTabWorkbook('layout')}catch(error){toast(error.message)}}
 function parseCSV(text){const rows=[];let row=[],cell='',quote=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quote&&n==='"'){cell+='"';i++}else if(c==='"')quote=!quote;else if(c===','&&!quote){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!quote){if(c==='\r'&&n==='\n')i++;row.push(cell);if(row.some(Boolean))rows.push(row);row=[];cell=''}else cell+=c}row.push(cell);if(row.some(Boolean))rows.push(row);return rows}
 async function importCSV(file){if(!can('excel.import'))return toast('Bạn không có quyền nhập dữ liệu.');const rows=parseCSV(await file.text());if(rows.length<2)throw new Error('File không có dữ liệu.');const headers=rows[0].map(x=>x.trim().replace(/^\ufeff/,'')),idx=n=>headers.indexOf(n),yes=(r,n)=>idx(n)>=0&&(r[idx(n)]||'').trim().toUpperCase()==='YES';for(const required of ['process_name','tt_seconds'])if(idx(required)<0)throw new Error(`Thiếu cột ${required}.`);snapshot();const imported=rows.slice(1).filter(r=>r[idx('process_name')]?.trim()).map((r,i)=>{const s=p('imp'+Date.now()+i,r[idx('process_name')].trim(),Math.max(0,+r[idx('tt_seconds')]||0),Math.max(0,+r[idx('mp')]||0),idx('category')>=0?r[idx('category')]||'DÁN & ÉP':'DÁN & ÉP',yes(r,'auto'));s.x=Math.max(0,(idx('position_meter')>=0?+r[idx('position_meter')]||0:i*1.3)*LINE.pxPerMeter);s.y=60+Math.max(0,(idx('lane')>=0?+r[idx('lane')]||1:1)-1)*94;s.critical=yes(r,'critical_position');s.skill25=yes(r,'multi_skill_25');s.skill40=yes(r,'multi_skill_40');if(idx('multi_skill_levels')>=0){s.multiSkills=(r[idx('multi_skill_levels')]||'').split(';').map(v=>Number(v.trim().replace('%',''))).filter(v=>Number.isInteger(v)&&v>0&&v<=100);s.skill25=s.multiSkills.includes(25);s.skill40=s.multiSkills.includes(40)}const names=idx('jig_names')>=0?(r[idx('jig_names')]||'').split(';'):[],setups=idx('jig_setup_minutes')>=0?(r[idx('jig_setup_minutes')]||'').split(';'):[];const types=idx('jig_types')>=0?(r[idx('jig_types')]||'').split(';'):[];const previous=model().processes[(idx('process_no')>=0?Number(r[idx('process_no')]):i+1)-1];if(previous){s.layoutObjects=structuredClone(previous.layoutObjects||{});s.tags=structuredClone(previous.tags||[])}s.jigs=names.map((name,n)=>({id:previous?.jigs?.[n]?.id||'j'+Date.now()+'-'+n,name:name.trim(),type:jigType({name:name.trim(),type:(types[n]||'').trim().toLowerCase()}),setup:Math.max(0,+setups[n]||0)})).filter((j,n)=>j.name||j.setup||types[n]?.trim());return s});model().processes=imported;if(idx('model')>=0&&rows[1][idx('model')])model().name=rows[1][idx('model')];if(idx('version')>=0&&rows[1][idx('version')])model().version=rows[1][idx('version')];await saveCurrent();renderAll();toast(`Đã nhập ${imported.length} công đoạn từ Excel`)}
@@ -347,6 +351,16 @@ function permissionProfileForEmail(){
  const email=$('permissionEmail').value.trim().toLowerCase();
  return email&&permissionCache.profiles.find(p=>String(p.email||'').trim().toLowerCase()===email);
 }
+function showAccountState(){
+ const input=$('permissionAccountActive'),hint=$('permissionAccountHint');
+ const profile=permissionCache.profiles.find(p=>p.id===$('permissionUser').value);
+ hint.hidden=!profile;
+ if(!profile)return;
+ hint.dataset.inactive=String(!input.checked);
+ hint.textContent=input.checked?
+  (profile.is_active?'Được phép đăng nhập':'Sẽ bật lại đăng nhập khi lưu'):
+  (profile.is_active?'Lưu sẽ khóa đăng nhập trên tất cả Model':'Đang khóa đăng nhập trên tất cả Model');
+}
 function resolvePermissionEmail(){
  const account=permissionProfileForEmail(),admin=account?.global_role==='ADMIN',profile=admin?null:account;
  const changed=$('permissionUser').value!==(profile?.id||'');
@@ -357,15 +371,15 @@ function resolvePermissionEmail(){
   if(!profile)input.checked=false;
  });
  if(!profile){
-  $('permissionAccountActive').checked=false;
+  $('permissionAccountActive').checked=false;showAccountState();
   $('permissionStatus').textContent=admin?'ADMIN đã có toàn quyền.':$('permissionEmail').value.trim()?permissionUnknownMessage():'Nhập email tài khoản đã đăng ký để phân quyền.';
   return null;
  }
  if(changed)refreshPermissionChecks();
  return profile;
 }
-function refreshPermissionChecks(){const scope=permissionScope(),profile=permissionCache.profiles.find(p=>p.id===scope.userId);$('permissionAccountActive').checked=profile?.is_active!==false;document.querySelectorAll('#permissionCapabilities input').forEach(input=>{input.checked=permissionCache.grants.some(g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId&&g.capability===input.value&&g.is_active)});$('permissionStatus').textContent=scope.userId?(scope.versionId?'Quyền xem Model phải được cấp ở phạm vi Model hoặc tất cả Model.':'Thiết bị & Jig dùng equipment.view để xem, jig.edit để sửa Jig và lob.edit để sửa LOB (gồm tên công đoạn). Chỉ hiển thị quyền cấp trực tiếp ở phạm vi đã chọn.'):'Nhập email tài khoản đã đăng ký để phân quyền.'}
-async function openPermissions(){if(!persistenceBridge?.configured||!can('permission.manage'))return;permissionCache=await persistenceBridge.permissionData();const profiles=permissionCache.profiles.filter(p=>p.global_role!=='ADMIN');$('permissionEmailOptions').innerHTML=profiles.map(p=>`<option value="${esc(p.email)}">${p.is_active?'Đang hoạt động':'Đã vô hiệu'}</option>`).join('');$('permissionEmail').value='';$('permissionUser').value='';const uniqueModels=new Map(Object.values(state.models).filter(m=>m._remote?.modelId).map(m=>[m._remote.modelId,m]));$('permissionModel').innerHTML='<option value="">Tất cả Model</option>'+[...uniqueModels].map(([id,m])=>`<option value="${esc(id)}">${esc(m.name)}</option>`).join('');$('permissionCapabilities').innerHTML=permissionCapabilities.map(value=>`<label><input type="checkbox" value="${value}" disabled> ${value}</label>`).join('');const syncVersions=()=>{const id=$('permissionModel').value;$('permissionVersion').innerHTML='<option value="">Tất cả Version trong phạm vi</option>'+Object.values(state.models).filter(m=>id&&m._remote?.modelId===id).map(m=>`<option value="${esc(m._remote.versionId)}">${esc(m.version)} · ${esc(m._remote.status||'')}</option>`).join('');if($('permissionUser').value)refreshPermissionChecks()};$('permissionModel').onchange=syncVersions;$('permissionVersion').onchange=()=>{if($('permissionUser').value)refreshPermissionChecks()};$('permissionEmail').oninput=resolvePermissionEmail;$('permissionEmail').onchange=resolvePermissionEmail;syncVersions();resolvePermissionEmail();$('editorsDialog').showModal();setTimeout(()=>$('permissionEmail').focus(),0)}
+function refreshPermissionChecks(resetAccount=true){const scope=permissionScope(),profile=permissionCache.profiles.find(p=>p.id===scope.userId);if(resetAccount)$('permissionAccountActive').checked=profile?.is_active!==false;showAccountState();document.querySelectorAll('#permissionCapabilities input').forEach(input=>{input.checked=permissionCache.grants.some(g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId&&g.capability===input.value&&g.is_active)});$('permissionStatus').textContent=scope.userId?(scope.versionId?'Quyền xem Model phải được cấp ở phạm vi Model hoặc tất cả Model.':'Thiết bị & Jig dùng equipment.view để xem, jig.edit để sửa Jig và lob.edit để sửa LOB (gồm tên công đoạn). Chỉ hiển thị quyền cấp trực tiếp ở phạm vi đã chọn.'):'Nhập email tài khoản đã đăng ký để phân quyền.'}
+async function openPermissions(){if(!persistenceBridge?.configured||!can('permission.manage'))return;permissionCache=await persistenceBridge.permissionData();const profiles=permissionCache.profiles.filter(p=>p.global_role!=='ADMIN');$('permissionEmailOptions').innerHTML=profiles.map(p=>`<option value="${esc(p.email)}">${p.is_active?'Đang hoạt động':'Đã vô hiệu'}</option>`).join('');$('permissionEmail').value='';$('permissionUser').value='';const uniqueModels=new Map(Object.values(state.models).filter(m=>m._remote?.modelId).map(m=>[m._remote.modelId,m]));$('permissionModel').innerHTML='<option value="">Tất cả Model</option>'+[...uniqueModels].map(([id,m])=>`<option value="${esc(id)}">${esc(m.name)}</option>`).join('');$('permissionCapabilities').innerHTML=permissionCapabilities.map(value=>`<label><input type="checkbox" value="${value}" disabled> ${value}</label>`).join('');const syncVersions=()=>{const id=$('permissionModel').value;$('permissionVersion').innerHTML='<option value="">Tất cả Version trong phạm vi</option>'+Object.values(state.models).filter(m=>id&&m._remote?.modelId===id).map(m=>`<option value="${esc(m._remote.versionId)}">${esc(m.version)} · ${esc(m._remote.status||'')}</option>`).join('');if($('permissionUser').value)refreshPermissionChecks(false)};$('permissionModel').onchange=syncVersions;$('permissionVersion').onchange=()=>{if($('permissionUser').value)refreshPermissionChecks(false)};$('permissionAccountActive').onchange=showAccountState;$('permissionEmail').oninput=resolvePermissionEmail;$('permissionEmail').onchange=resolvePermissionEmail;syncVersions();resolvePermissionEmail();$('editorsDialog').showModal();setTimeout(()=>$('permissionEmail').focus(),0)}
 async function savePermissions(event){
  event.preventDefault();
  const form=$('editorsForm'),status=$('permissionStatus');
@@ -374,6 +388,10 @@ async function savePermissions(event){
  const profile=permissionProfileForEmail(),scope=permissionScope();
  if(!profile||profile.global_role==='ADMIN'||profile.id!==scope.userId){resolvePermissionEmail();return}
  const active=$('permissionAccountActive').checked;
+ if(profile.is_active&&!active&&!window.confirm(`Khóa đăng nhập của ${profile.email} trên tất cả Model? Các quyền đã chọn sẽ chỉ dùng được sau khi bật lại tài khoản.`)){
+  $('permissionAccountActive').checked=true;showAccountState();
+  status.textContent='Đã hủy khóa tài khoản. Các thay đổi chưa được lưu.';return;
+ }
  const selected=new Set([...document.querySelectorAll('#permissionCapabilities input:checked')].map(x=>x.value));
  const matches=g=>g.user_id===scope.userId&&(g.model_id||null)===scope.modelId&&(g.version_id||null)===scope.versionId;
  const current=new Map(permissionCache.grants.filter(matches).map(g=>[g.capability,!!g.is_active]));
@@ -384,14 +402,15 @@ async function savePermissions(event){
  controls.forEach(control=>control.disabled=true);
  status.textContent='Đang lưu và kiểm tra lại trên Supabase…';
  try{
-  if(profile.is_active!==active)await persistenceBridge.setProfileActive(scope.userId,active);
+  if(profile.is_active&&!active)await persistenceBridge.setProfileActive(scope.userId,false);
   for(const capabilityName of changes)await persistenceBridge.setCapability({...scope,capability:capabilityName,active:selected.has(capabilityName)});
+  if(!profile.is_active&&active)await persistenceBridge.setProfileActive(scope.userId,true);
   permissionCache=await persistenceBridge.permissionData();
   const saved=permissionCache.profiles.find(p=>p.id===scope.userId);
   const persisted=new Set(permissionCache.grants.filter(matches).filter(g=>g.is_active).map(g=>g.capability));
   if(saved?.is_active!==active||!permissionCapabilities.every(name=>persisted.has(name)===selected.has(name)))throw new Error('Supabase chưa phản ánh đầy đủ quyền vừa lưu.');
   refreshPermissionChecks();
-  status.textContent=`Đã lưu và xác minh ${selected.size} quyền cho ${profile.email} trên Supabase.`;
+  status.textContent=`Đã lưu và xác minh ${selected.size} quyền cho ${profile.email} trên Supabase. ${active?'Tài khoản đang hoạt động.':'Đăng nhập đang bị khóa.'}`;
   toast('Đã lưu phân quyền');
  }catch(error){
   // Each capability is a separate request. Show the real scope even after a partial failure.
@@ -407,6 +426,20 @@ window.ISTAppHost={
  register(bridge){persistenceBridge=bridge;this.wirePersistence(bridge)},
  session:()=>session,
  current:()=>model(),
+ canRefreshEquipment(){
+  if(remoteWorkspacePending||document.hidden||hasUnsavedChanges||editingModule||manageMode||
+     !['jigs','overview','processes'].includes(activeView)||document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'))return false;
+  const opened=document.querySelectorAll('dialog[open]');
+  return !opened.length||(opened.length===1&&opened[0].id==='eqStationDetailDialog'&&!$('eqQuickForm'));
+ },
+ applyEquipmentRefresh(current,refreshed){
+  if(model()!==current||!window.ISTAppHost.canRefreshEquipment())return;
+  const detail=$('eqStationDetailDialog'),id=detail?.open?detail.querySelector('[data-eq-station]')?.dataset.eqStation:null;
+  Object.assign(current,refreshed);
+  history=[];renderAll();
+  if(id)globalThis.ISTEquipmentField?.refreshDetail?.(id);
+  globalThis.ISTOperations?.showSaveState?.(current,'saved');
+ },
  setSession(next){session=next;manageMode=false;layoutEditing=false;editingModule=null;lobEditMode=false;localStorage.setItem(STORAGE.session,JSON.stringify(session));applyRole();enforcePublicVersion();if(!remoteWorkspacePending)renderAll();if(activeView==='st-info')globalThis.ISTSTInfo?.activate()},
  replaceModels(models,key){state.models=models;currentKey=key||Object.keys(models)[0];selectedId=null;history=[];remoteWorkspacePending=false;persistLocal();applyRole();enforcePublicVersion();renderAll();setWorkspaceLoading(false)},
  refreshCurrent(){persistLocal();applyRole();renderModels();renderVersions();renderMetrics();renderDomainOverview()},

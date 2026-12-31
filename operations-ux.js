@@ -116,6 +116,9 @@
   if(mode==='saving')label=text('Đang lưu…','Saving…');
   else if(mode==='error')label=text('Lưu thất bại','Save failed');
   else if(hasUnsavedChanges)label=text('Chưa lưu','Unsaved');
+  else if(current._remote?.equipmentSync==='live'&&publication==='pending')label=text('Đã cập nhật công đoạn · Các thay đổi khác chờ Pushlist','Station updated · Other changes pending');
+  else if(current._remote?.equipmentSync==='live')label=text('Đã cập nhật bản công bố','Live version updated');
+  else if(current._remote?.equipmentSync==='partial')label=text('Đã lưu · Một phần chờ Pushlist','Saved · Partially published');
   else if(publication==='pending')label=text('Đã lưu · Chưa Pushlist','Saved · Not published');
   else if(publication==='published')label=text('Đã Pushlist','Published');
   else if(mode==='saved')label=text('Đã lưu','Saved');
