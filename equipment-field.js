@@ -66,41 +66,50 @@
    '<input type="text" data-eq-name list="eqQuickNames" aria-label="'+label+'" placeholder="'+language('Nhập tên Jig hoặc chọn tên đã dùng','Enter or choose a jig name')+'" autocomplete="off" value="'+escape(jig?.name)+'">'+kind+
    (!jig&&index>0?'<button type="button" data-eq-remove aria-label="'+language('Bỏ dòng Jig ','Remove new jig ')+no+'">×</button>':'')+'</div>';
  }
- function quickForm(items,options){
+ function quickFields(items,options){
   const types=options.types||['ATTACH'];
   const fields=items.length?items.map((jig,i)=>nameRow(jig,i,types)).join(''):nameRow(null,0,types);
-  return '<form id="eqQuickForm" class="eq-quick-form">'+
+  return '<div class="eq-quick-form">'+
    '<div class="eq-name-head"><span>#</span><span>'+language('Tên Jig / Thiết bị','Jig / equipment name')+'</span><span>'+language('Loại','Type')+'</span></div>'+
    '<div class="eq-name-list">'+fields+'</div><datalist id="eqQuickNames">'+(options.suggestions||'')+'</datalist>'+
    '<div class="eq-quick-actions"><button type="button" class="btn" data-eq-add>＋ '+language('Thêm Jig','Add jig')+'</button>'+
-   '<button type="button" class="eq-link" data-eq-full-add>'+language('Thêm kèm thông số và ảnh','Add with specs and photo')+'</button></div>'+
-   (options.pending?'<p class="eq-save-note">'+language('Lưu sẽ ghi cả các thay đổi đang chờ của phiên bản này.','Saving includes other pending edits to this version.')+'</p>':'')+
-   '<p role="status" id="eqQuickMessage"></p></form>';
+   '<button type="button" class="eq-link" data-eq-full-add>'+language('Thêm kèm thông số và ảnh','Add with specs and photo')+'</button></div></div>';
  }
  function stationMarkup(row,options={}){
   const {station,no,state}=row,items=readJigs(station);
-  const header='<article class="eq-station" data-eq-station="'+escape(station.id)+'"><header class="eq-station-head"><span class="eq-number">'+escape(String(no).padStart(2,'0'))+'</span><div><h2 id="eqDetailStation">'+escape(station.name||'Chưa có tên công đoạn')+'</h2><p>'+items.length+' '+language('Jig / thiết bị','jigs / equipment')+(station.isActive===false?language(' · Công đoạn đã tắt',' · Inactive station'):'')+'</p></div><span class="eq-status eq-status-'+state.key+'">'+escape(state.label)+'</span></header>';
+  const title=options.rename?
+   '<label class="eq-lob-label" id="eqDetailStation" for="eqStationName">'+language('Tên công đoạn LOB','LOB station name')+'</label>'+
+   '<input id="eqStationName" type="text" autocomplete="off" value="'+escape(station.name)+'" placeholder="'+language('Nhập tên công đoạn','Enter station name')+'">':
+   '<h2 id="eqDetailStation">'+escape(station.name||'Chưa có tên công đoạn')+'</h2>';
+  const count='<p>'+items.length+' '+language('Jig / thiết bị','jigs / equipment')+(station.isActive===false?language(' · Công đoạn đã tắt',' · Inactive station'):'')+'</p>';
+  const badge='<span class="eq-status eq-status-'+state.key+'">'+escape(state.label)+'</span>';
+  const heading=options.rename?'<div>'+title+'<div class="eq-lob-meta">'+count+badge+'</div></div>':'<div>'+title+count+'</div>'+badge;
+  const header='<header class="eq-station-head'+(options.rename?' eq-with-name':'')+'"><span class="eq-number">'+escape(String(no).padStart(2,'0'))+'</span>'+heading+'</header>';
+  const form=options.editable||options.rename?'<form id="eqQuickForm">'+header+(options.editable?quickFields(items,options):'')+
+   (options.pending?'<p class="eq-save-note">'+language('Lưu sẽ ghi cả các thay đổi đang chờ của phiên bản này.','Saving includes other pending edits to this version.')+'</p>':'')+
+   '<p role="status" id="eqQuickMessage"></p></form>':header;
+  const start='<article class="eq-station" data-eq-station="'+escape(station.id)+'">'+form;
   const details=items.map((jig,index)=>jigMarkup(jig,{...options,index,photo:options.photos?.get(jig.photoAsset?.path)||jig.photoData||''})).join('');
   if(options.editable){
    const advanced=items.length?'<details class="eq-setup-details"><summary>'+language('Thông số setup, ảnh và chỉnh sửa chi tiết','Setup specifications, photos and details')+'</summary>'+details+'</details>':
     '<footer class="eq-station-actions"><button type="button" class="eq-link" data-eq-applicable>'+(state.key==='excluded'?language('Đặt lại thành chưa khai báo','Reset to undeclared'):language('Xác nhận không áp dụng','Mark as not applicable'))+'</button></footer>';
-   return header+quickForm(items,options)+advanced+'</article>';
+   return start+advanced+'</article>';
   }
   const empty='<div class="eq-empty-station">'+(state.key==='excluded'?language('Công đoạn này không sử dụng Jig / thiết bị.','This station uses no equipment.'):language('Chưa khai báo Jig / thiết bị cho công đoạn này.','No equipment declared for this station.'))+'</div>';
-  return header+(details||empty)+'</article>';
+  return start+(details||empty)+'</article>';
  }
- function compactTableMarkup(rows,editable=false){
+ function compactTableMarkup(rows,editable=false,rename=false){
   const noInventory=!rows.some(row=>readJigs(row.station).length);
   return '<table class="eq-compact-table'+(noInventory?' eq-no-inventory':'')+'"><colgroup><col class="eq-col-no"><col class="eq-col-process"><col class="eq-col-jig"><col class="eq-col-spec"><col class="eq-col-state"><col class="eq-col-status"></colgroup><thead><tr><th>No.</th><th>Công đoạn LOB</th><th>Jig / Thiết bị</th><th>Thông số setup</th><th>Trạng thái</th><th><span class="eq-sr-only">Xem chi tiết</span></th></tr></thead><tbody>'+rows.map(row=>{
    const jigs=readJigs(row.station),names=jigs.map(jig=>[jig.eqType||jig.type,jig.name||'Chưa đặt tên'].filter(Boolean).join(' · ')).join(' / '),specs=jigs.map(jig=>jig.spec||'Chưa có thông số').join(' / '),primary=jigs[0],hasSpec=jigs.some(jig=>text(jig.spec).trim()),type=primary?.eqType||primary?.type||'JIG';
    const nameCell=primary?'<div class="eq-jig-cell" title="'+escape(names)+'"><span class="eq-kind-chip eq-tone-'+typeTone(type)+'">'+escape(type)+'</span><span class="eq-jig-primary">'+escape(primary.name||'Chưa đặt tên')+'</span>'+(jigs.length>1?'<span class="eq-more-jigs">+'+(jigs.length-1)+' Jig</span>':'')+'</div>':'<div class="eq-muted">'+(row.state.key==='excluded'?escape(row.state.label):language('Chưa khai báo thiết bị','No equipment declared'))+'</div>';
    const spec=hasSpec?jigs.find(jig=>text(jig.spec).trim()).spec:primary?'Chưa có thông số':'—';
    const statusPill='<span class="eq-state-pill eq-state-'+escape(row.state.key)+'" title="'+escape(row.state.label)+'"><i></i>'+escape(shortStatusLabel(row.state))+'</span>';
-   const action=editable?(primary?language('Sửa','Edit'):language('Thêm','Add')):language('Xem','View');
-   const symbol=editable?(primary?'<path d="M4 16l-1 5 5-1L21 7l-5-5L4 16ZM14 5l5 5"/>':'<path d="M12 4v16M4 12h16"/>'):'<path d="M2 12s3.5-7 10-7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>';
+   const action=editable||rename?(primary||rename?language('Sửa','Edit'):language('Thêm','Add')):language('Xem','View');
+   const symbol=editable||rename?(primary||rename?'<path d="M4 16l-1 5 5-1L21 7l-5-5L4 16ZM14 5l5 5"/>':'<path d="M12 4v16M4 12h16"/>'):'<path d="M2 12s3.5-7 10-7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>';
    const open='<td class="eq-open-cell"><div><span class="eq-row-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">'+symbol+'</svg><span>'+action+'</span></span></div></td>';
    const noLabel=String(row.no).padStart(2,'0');
-   const label=action+language(' Jig công đoạn ',' jigs at station ')+noLabel+' '+text(row.station.name);
+   const label=action+(rename?language(' công đoạn ',' station '):language(' Jig công đoạn ',' jigs at station '))+noLabel+' '+text(row.station.name);
    return '<tr data-eq-station="'+escape(row.station.id)+'" tabindex="0" aria-haspopup="dialog" aria-label="'+escape(label)+'">'
     +'<td class="eq-no-cell" data-label="No."><div title="'+escape(noLabel)+'">'+escape(noLabel)+'</div></td>'
     +'<td class="eq-process-cell" data-label="Công đoạn"><div title="'+escape(row.station.name)+'">'+escape(row.station.name)+'</div></td>'
@@ -136,6 +145,7 @@
  const photoCache=new Map();
  const photoURLs=()=>new Map([...photoCache].filter(([,v])=>v.expires>Date.now()).map(([key,v])=>[key,v.url]));
  const mayEdit=()=>editableVersion()&&(can('equipment.edit')||can('jig.edit'));
+ const mayRename=()=>editableVersion()&&can('lob.edit');
  function visibleRows(){return stationsFor(model(),query,filter)}
  function renderKpis(counts){
   const strip=$('eqKpiStrip');if(!strip)return;
@@ -219,10 +229,10 @@
   $('jigInventoryBody').querySelectorAll('tr[data-station]').forEach(row=>row.hidden=!ids.has(row.dataset.station));
   if($('mobileEquipmentPanel'))$('mobileEquipmentPanel').hidden=true;
   if(!field)return;
-  $('equipmentFieldCards').innerHTML=rows.length?compactTableMarkup(rows,editable):'<div class="eq-no-results">Không có công đoạn phù hợp. Hãy đổi từ khóa hoặc bộ lọc.</div>';
+  $('equipmentFieldCards').innerHTML=rows.length?compactTableMarkup(rows,editable,mayRename()):'<div class="eq-no-results">Không có công đoạn phù hợp. Hãy đổi từ khóa hoặc bộ lọc.</div>';
   $('equipmentFieldCards').querySelectorAll('tr[data-eq-station]').forEach((row,index)=>{
    const {station}=rows[index];
-   row.onclick=()=>openStationDetails(station);
+   row.onclick=event=>openStationDetails(station,'',!!event?.target?.closest('.eq-process-cell,.eq-no-cell'));
    row.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openStationDetails(station)}};
   });
   requestAnimationFrame(fitOverview);
@@ -240,39 +250,52 @@
  function stationDraft(current,row){
   const {station,index}=row,items=readJigs(station);
   const original=items.map(jig=>({jig,name:text(jig.name)}));
-  const version=current._remote?.versionId,revision=current._remote?.revision;
+  const name=text(station.name),version=current._remote?.versionId,revision=current._remote?.revision;
   function matches(){
    const list=readJigs(station);
-   return current.processes[index]===station&&current._remote?.versionId===version&&current._remote?.revision===revision&&
+   return current.processes[index]===station&&text(station.name)===name&&current._remote?.versionId===version&&current._remote?.revision===revision&&
     list.length===original.length&&original.every(({jig,name},i)=>(!Array.isArray(station.jigs)||list[i]===jig)&&text(list[i].name)===name);
   }
-  return {current,station,original,matches};
+  return {current,station,name,original,matches};
  }
- async function saveNames(draft,values){
+ async function saveNames(draft,values,stationName=draft.name){
   const {current,station,original,matches}=draft;
-  const valid=()=>model()===current&&activeView==='jigs'&&mayEdit()&&matches();
+  const name=stationName.trim(),rename=name!==draft.name.trim();
+  const valid=()=>model()===current&&activeView==='jigs'&&matches()&&(!rename||mayRename())&&(!values||mayEdit());
   const changed=language('Công đoạn, phiên bản hoặc quyền sửa đã thay đổi. Hãy mở lại công đoạn.','Station, version or access changed. Reopen the station.');
-  if(!valid())throw Error(changed);
-  if(!canEditEquipment())enterEditMode('equipment');
-  if(!valid()||!canEditEquipment())throw Error(changed);
-  if(!values.length||values.length<original.length||values.some(v=>!v.name.trim()))throw Error(language('Vui lòng nhập tên Jig.','Enter a jig name.'));
-  const jigs=values.map(({name,eqType},index)=>{
-   name=name.trim();
-   if(index<original.length)return name===original[index].name.trim()?original[index].jig:{...original[index].jig,name};
-   return {id:'j-'+crypto.randomUUID(),name,eqType,type:jigKind(eqType),spec:'',setup:0};
-  });
-  const updated={...station,jigs};delete updated.jigNotApplicable;
+  if(!valid()||(!rename&&!values))throw Error(changed);
+  if(rename&&!name)throw Error(language('Vui lòng nhập tên công đoạn.','Enter a station name.'));
+  if(values&&(!values.length||values.length<original.length||values.some(v=>!v.name.trim())))throw Error(language('Vui lòng nhập tên Jig.','Enter a jig name.'));
+  if(values&&!canEditEquipment())enterEditMode('equipment');
+  if(!valid()||(values&&!canEditEquipment()))throw Error(changed);
+  const updated={...station};
+  if(rename)updated.name=name;
+  if(values){
+   updated.jigs=values.map(({name,eqType},index)=>{
+    name=name.trim();
+    if(index<original.length)return name===original[index].name.trim()?original[index].jig:{...original[index].jig,name};
+    return {id:'j-'+crypto.randomUUID(),name,eqType,type:jigKind(eqType),spec:'',setup:0};
+   });
+   delete updated.jigNotApplicable;
+  }
   const document={...current,processes:current.processes.map(item=>item===station?updated:item)};
+  // Older layouts can infer order from names on every render. Keep the displayed sequence.
+  const fixOrder=rename&&!current.manualProcessOrder&&!current.processes.some(item=>Number(item.excelNo)>0);
+  if(fixOrder)document.manualProcessOrder=true;
   if(current._remote)document._remote={...current._remote};
-  const result=await saveCurrent('EQUIPMENT',{document,apply(){
-   if(!valid()||!canEditEquipment())throw Error(changed);
-   snapshot();station.jigs=jigs;delete station.jigNotApplicable;
+  // One revision for both fields. Renaming requires LOB access, even when jigs also changed.
+  const result=await saveCurrent(rename?'LOB':'EQUIPMENT',{document,renameStation:rename,apply(){
+   if(!valid()||(values&&!canEditEquipment()))throw Error(changed);
+   snapshot();
+   if(fixOrder)current.manualProcessOrder=true;
+   if(rename)station.name=name;
+   if(values){station.jigs=updated.jigs;delete station.jigNotApplicable}
   }});
   if(!result)throw Error(changed);
  }
- function openStationDetails(station,notice=''){
+ function openStationDetails(station,notice='',focusName=false){
   if(!station)return;
-  const current=model(),editable=mayEdit(),rows=visibleRows(),position=rows.findIndex(item=>item.station===station);
+  const current=model(),editable=mayEdit(),rename=mayRename(),rows=visibleRows(),position=rows.findIndex(item=>item.station===station);
   if(position<0)return;
   const row=rows[position],types=editable?equipmentTypes():[];
   let dialog=$('eqStationDetailDialog');
@@ -286,17 +309,17 @@
    // The workspace's undo shortcut must not replace the model while typing.
    dialog.onkeydown=event=>event.stopPropagation();
   }
-  dialog.classList.toggle('eq-quick-dialog',editable);
-  dialog.querySelector('.eq-dialog-kicker').textContent=editable?language('THIẾT BỊ & JIG','EQUIPMENT & JIGS'):language('HƯỚNG DẪN SETUP','SETUP GUIDE');
+  dialog.classList.toggle('eq-quick-dialog',editable||rename);
+  dialog.querySelector('.eq-dialog-kicker').textContent=editable||rename?language('CÔNG ĐOẠN & JIG','STATION & JIGS'):language('HƯỚNG DẪN SETUP','SETUP GUIDE');
   $('eqDetailModel').textContent=current.name+' · '+current.version;
   $('eqDetailPosition').textContent=(position+1)+' / '+rows.length;
   const close=dialog.querySelector('[data-eq-close-detail]'),previous=dialog.querySelector('[data-eq-previous]'),next=dialog.querySelector('[data-eq-next]'),save=dialog.querySelector('[data-eq-save]');
   const content=$('eqStationDetailContent');
-  content.innerHTML=stationMarkup(row,{editable,photos:photoURLs(),types,suggestions:editable?jigNames(current):'',pending:hasUnsavedChanges});
-  const form=$('eqQuickForm'),draft=editable?stationDraft(current,row):null;
+  content.innerHTML=stationMarkup(row,{editable,rename,photos:photoURLs(),types,suggestions:editable?jigNames(current):'',pending:hasUnsavedChanges});
+  const form=$('eqQuickForm'),nameField=$('eqStationName'),draft=form?stationDraft(current,row):null;
   let dirty=false,busy=false;
-  const canLeave=()=>!busy&&(!dirty||window.confirm(language('Bỏ các thay đổi tên Jig chưa lưu?','Discard unsaved jig changes?')));
-  const navigate=to=>{if(canLeave()&&current===model())openStationDetails(rows[to]?.station)};
+  const canLeave=()=>!busy&&(!dirty||window.confirm(language('Bỏ các thay đổi chưa lưu ở công đoạn này?','Discard unsaved changes to this station?')));
+  const navigate=to=>{if(canLeave()&&current===model())openStationDetails(rows[to]?.station,'',focusName)};
   close.textContent=language('Đóng ×','Close ×');
   close.onclick=()=>{if(canLeave())dialog.close()};
   dialog.oncancel=event=>{if(!canLeave())event.preventDefault()};
@@ -309,24 +332,25 @@
   previous.onclick=()=>navigate(position-1);
   next.textContent=language('Tiếp →','Next →');next.disabled=position===rows.length-1;
   next.onclick=()=>navigate(position+1);
-  save.hidden=!editable;save.disabled=true;save.textContent=language('Lưu','Save');
+  save.hidden=!form;save.disabled=true;save.textContent=language('Lưu','Save');
   if(form){
    const list=form.querySelector('.eq-name-list'),message=$('eqQuickMessage');
-   const inputs=()=>[...list.querySelectorAll('[data-eq-name]')];
+   const inputs=()=>[...form.querySelectorAll('[data-eq-name]')];
+   const jigsChanged=()=>inputs().some((input,i)=>input.value.trim()!==(draft.original[i]?.name||'').trim());
    const refresh=()=>{
-    dirty=inputs().some((input,i)=>input.value.trim()!==(draft.original[i]?.name||'').trim());
+    dirty=jigsChanged()||!!(nameField&&nameField.value.trim()!==draft.name.trim());
     save.disabled=!dirty;
     next.textContent=dirty&&!next.disabled?language('Lưu & tiếp →','Save & next →'):language('Tiếp →','Next →');
     message.removeAttribute('data-success');message.textContent='';
    };
    form.oninput=refresh;
-   form.querySelector('[data-eq-add]').onclick=()=>{
+   if(list)form.querySelector('[data-eq-add]').onclick=()=>{
     const fields=inputs(),empty=fields.find(input=>!input.value.trim());
     if(empty){message.removeAttribute('data-success');message.textContent=language('Nhập tên Jig ở dòng trống trước khi thêm.','Fill in the empty jig name first.');empty.focus();return}
     list.insertAdjacentHTML('beforeend',nameRow(null,fields.length,types));
     inputs().at(-1).focus();refresh();
    };
-   list.onclick=event=>{
+   if(list)list.onclick=event=>{
     const remove=event.target.closest('[data-eq-remove]');if(!remove)return;
     remove.closest('.eq-name-row').remove();
     [...list.children].forEach((item,i)=>{
@@ -340,12 +364,14 @@
    };
    const commit=async advance=>{
     if(busy||!dirty)return;
-    const fields=inputs(),empty=fields.find(input=>!input.value.trim());
+    const name=nameField?.value.trim()??draft.name;
+    if(nameField&&!name){message.textContent=language('Tên công đoạn không được để trống.','Enter a station name.');nameField.focus();return}
+    const fields=jigsChanged()?inputs():[],empty=fields.find(input=>!input.value.trim());
     if(empty){message.textContent=language('Nhập tên Jig hoặc bỏ dòng mới còn trống.','Enter a jig name or remove the empty new row.');empty.focus();return}
-    const values=fields.map(input=>({name:input.value,eqType:input.parentElement.querySelector('select')?.value}));
+    const values=fields.length?fields.map(input=>({name:input.value,eqType:input.parentElement.querySelector('select')?.value})):null;
     const controls=[...dialog.querySelectorAll('input:enabled,select:enabled,button:enabled')];
     busy=true;controls.forEach(control=>control.disabled=true);message.textContent=language('Đang lưu…','Saving…');
-    try{await saveNames(draft,values)}
+    try{await saveNames(draft,values,name)}
     catch(error){
      message.textContent=error.name==='RevisionConflictError'||/revision_conflict/i.test(error.message)?
       language('Phiên bản này vừa được người khác cập nhật. Hãy sao chép tên đã nhập rồi tải lại phiên bản mới nhất.','This version has changed. Copy your edits and reload the latest version.'):
@@ -354,16 +380,16 @@
     }
     finally{busy=false;controls.forEach(control=>control.disabled=false)}
     dirty=false;
-    const saved=language('Đã lưu Jig cho công đoạn ','Saved jigs for station ')+String(row.no).padStart(2,'0')+'.';
+    const saved=language('Đã lưu công đoạn ','Saved station ')+String(row.no).padStart(2,'0')+'.';
     renderAll();
-    if(advance&&rows[position+1]&&visibleRows().some(item=>item.station===rows[position+1].station))openStationDetails(rows[position+1].station,saved);
+    if(advance&&rows[position+1]&&visibleRows().some(item=>item.station===rows[position+1].station))openStationDetails(rows[position+1].station,saved,!values);
     else{dialog.close();toast(saved)}
    };
    form.onsubmit=event=>{event.preventDefault();commit(false)};
    next.onclick=()=>dirty?commit(true):navigate(position+1);
    message.toggleAttribute('data-success',!!notice);message.textContent=notice;
    const advanced=index=>{if(canLeave()&&model()===current&&draft.matches()){dialog.close();openEditor(station,index)}};
-   form.querySelector('[data-eq-full-add]').onclick=()=>advanced(null);
+   if(list)form.querySelector('[data-eq-full-add]').onclick=()=>advanced(null);
    content.querySelectorAll('[data-eq-edit]').forEach(button=>button.onclick=()=>advanced(Number(button.dataset.eqEdit)));
   }
   content.querySelector('[data-eq-applicable]')?.addEventListener('click',()=>{
@@ -379,7 +405,7 @@
   content.querySelectorAll('.eq-photo-open').forEach(button=>button.onclick=()=>openPhoto(button.querySelector('img')));
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=content.scrollTop=0;
-  const field=form?.querySelector('input');
+  const field=focusName&&nameField?nameField:form?.querySelector('[data-eq-name]')||nameField;
   if(field){field.focus({preventScroll:true});field.select()}
   const article=content.firstElementChild;
   loadPhotos(current,[row]).then(()=>{if(dialog.open&&model()===current&&content.firstElementChild===article){
