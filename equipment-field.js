@@ -142,6 +142,14 @@
  root.ISTEquipmentField=api;
  if(typeof document==='undefined')return;
  let view='field',query='',filter='all',currentDocument=null,editor=null;
+ function saveNotice(doc,fallback){
+  const state=doc?._remote?.equipmentSync;
+  if(state==='live')return language('Đã cập nhật bản đang công bố.','Updated the published version.');
+  if(state==='draft')return language('Đã lưu. Phiên bản này chưa được công bố cho người xem.','Saved to a version that is not currently live.');
+  if(state==='partial')return language('Đã lưu. Công đoạn hoặc Jig chưa công bố vẫn chờ Pushlist.','Saved. Unpublished stations or jigs still require Pushlist.');
+  if(state==='unchanged')return language('Không có thay đổi cần lưu.','No changes to save.');
+  return fallback;
+ }
  const photoCache=new Map();
  const photoURLs=()=>new Map([...photoCache].filter(([,v])=>v.expires>Date.now()).map(([key,v])=>[key,v.url]));
  const mayEdit=()=>editableVersion()&&(can('equipment.edit')||can('jig.edit'));
@@ -284,7 +292,7 @@
   if(fixOrder)document.manualProcessOrder=true;
   if(current._remote)document._remote={...current._remote};
   // One revision for both fields. Renaming requires LOB access, even when jigs also changed.
-  const result=await saveCurrent(rename?'LOB':'EQUIPMENT',{document,renameStation:rename,apply(){
+  const result=await saveCurrent(rename?'LOB':'EQUIPMENT',{document,renameStation:rename,renameId:rename?station.id:null,apply(){
    if(!valid()||(values&&!canEditEquipment()))throw Error(changed);
    snapshot();
    if(fixOrder)current.manualProcessOrder=true;
@@ -380,7 +388,7 @@
     }
     finally{busy=false;controls.forEach(control=>control.disabled=false)}
     dirty=false;
-    const saved=language('Đã lưu công đoạn ','Saved station ')+String(row.no).padStart(2,'0')+'.';
+    const saved=language('Công đoạn ','Station ')+String(row.no).padStart(2,'0')+' · '+saveNotice(current,language('Đã lưu.','Saved.'));
     renderAll();
     if(advance&&rows[position+1]&&visibleRows().some(item=>item.station===rows[position+1].station))openStationDetails(rows[position+1].station,saved,!values);
     else{dialog.close();toast(saved)}
@@ -459,7 +467,7 @@
   const current=model();if(!canEditEquipment()||!current.processes.includes(station))return;
   const dialog=editorDialog(),jig=index===null?null:getJigs(station)[index];
   if(index!==null&&!jig)return;
-  editor={current,station,jig,busy:false};$('eqSetupForm').reset();
+  editor={current,station,jig,busy:false,revision:current._remote?.revision};$('eqSetupForm').reset();
   $('eqEditorTitle').textContent=(station.stt??current.processes.indexOf(station)+1)+' · '+station.name;
   const types=[...new Set([...equipmentTypes(),jig?.eqType||'ATTACH'])];
   $('eqEditType').innerHTML=types.map(value=>'<option value="'+escape(value)+'">'+escape(value)+'</option>').join('');$('eqEditType').value=jig?.eqType||'ATTACH';
@@ -497,12 +505,20 @@
    }else if(remove){values.photoAsset=undefined;values.photoData=undefined}
    if(model()!==draft.current||!canEditEquipment()||!draft.current.processes.includes(draft.station))throw Error('Model / phiên bản đã thay đổi. Mở lại công đoạn để cập nhật.');
    if(draft.jig&&!getJigs(draft.station).includes(draft.jig))throw Error('Dòng Jig đã thay đổi. Mở lại công đoạn để cập nhật.');
-   snapshot();
-   if(!draft.jig){draft.jig={id:'j-'+crypto.randomUUID()};getJigs(draft.station).push(draft.jig)}
-   Object.assign(draft.jig,values);delete draft.station.jigNotApplicable;scheduleSave();
+   if(draft.current._remote?.revision!==draft.revision)throw Error('Phiên bản đã thay đổi. Hãy mở lại công đoạn.');
+   const existing=getJigs(draft.station);
+   const jigs=existing.map(item=>item===draft.jig?{...item,...values}:item);
+   if(!draft.jig)jigs.push({id:'j-'+crypto.randomUUID(),...values});
+   const updated={...draft.station,jigs};delete updated.jigNotApplicable;
+   const document={...draft.current,processes:draft.current.processes.map(st=>st===draft.station?updated:st)};
+   if(draft.current._remote)document._remote={...draft.current._remote};
+   const saved=await saveCurrent('EQUIPMENT',{document,apply(){
+    snapshot();draft.station.jigs=jigs;delete draft.station.jigNotApplicable;
+   }});
+   if(!saved)throw Error('Không thể lưu thông tin Jig.');
    if(remember&&values.spec)saveJigSpecPreset(values.spec);
-   dialog.close();renderAll();toast('Đã cập nhật. Nhấn Lưu thiết bị để lưu phiên bản.');
-  }catch(error){$('eqEditorMessage').textContent=error.message||'Chưa cập nhật được thông tin.'}
+   dialog.close();renderAll();toast(saveNotice(draft.current,'Đã lưu thông tin Jig.'));
+  }catch(error){$('eqEditorMessage').textContent=error.userMessage||error.message||'Chưa cập nhật được thông tin.'}
   finally{draft.busy=false;dialog.querySelectorAll('button,input,select,textarea').forEach(input=>input.disabled=false)}
  }
  function openPrint(){
@@ -529,6 +545,9 @@
  renderJigInventory=function(){originalRender();renderField()};
  const originalPrint=printCurrentView;
  printCurrentView=function(...args){return activeView==='jigs'?openPrint():originalPrint(...args)};
- Object.assign(api,{render:renderField,openPrint,printSetup,openEditor});
+ Object.assign(api,{render:renderField,openPrint,printSetup,openEditor,saveNotice,refreshDetail(id){
+  const row=visibleRows().find(item=>String(item.station.id)===id);
+  if(row)openStationDetails(row.station);else $('eqStationDetailDialog')?.close();
+ }});
  renderField();
 })(globalThis);

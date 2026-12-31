@@ -309,7 +309,17 @@ async function importTabWorkbook(file,kind){await globalThis.ISTAssets?.excel();
   else for(const [i,row] of rows.entries()){const s=findStationForExcel(draft,row,i),has=key=>Object.prototype.hasOwnProperty.call(row,key)&&row[key]!=='';if(!s)continue;if(row.PROCESS_NAME||row.TEN_CONG_DOAN)s.name=String(row.PROCESS_NAME||row.TEN_CONG_DOAN).trim();if(has('TT_SECONDS')||has('T_T_GIAY'))s.time=Math.max(0,Number(row.TT_SECONDS||row.T_T_GIAY)||0);if(has('MP')){s.mp=Math.max(0,Math.round(Number(row.MP)||0));s.auto=s.mp===0}if(row.CATEGORY||row.DANH_MUC)s.category=String(row.CATEGORY||row.DANH_MUC).trim();const skills=String(row.MULTI_SKILL||row.DA_KY_NANG||'').split(/[;,]/).map(v=>Number(v.replace('%','').trim())).filter(v=>Number.isInteger(v)&&v>0&&v<=100);if(skills.length){s.multiSkills=[...new Set(skills)];s.skill25=skills.includes(25);s.skill40=skills.includes(40)}if(kind==='layout'){const side=String(row.SIDE||row.NHANH||'').toUpperCase();if(['TOP','BOTTOM','HEAD'].includes(side))s.side=side;if(has('SLOT_INDEX'))s.slotIndex=Math.max(1,Math.min(27,Math.round(Number(row.SLOT_INDEX)||1)));if(has('ACTIVE'))s.isActive=!['NO','FALSE','0','OFF','TAT'].includes(norm(row.ACTIVE))}}
   await commitTabImport(draft,kind)
 }
-function wireTabExcel(kind){const cap=kind[0].toUpperCase()+kind.slice(1),template=$(kind+'XlsxTemplateBtn'),importButton=$(kind+'XlsxImportBtn'),file=$(kind+'XlsxFile'),save=$(kind+'SaveBtn');template.onclick=async()=>{try{await downloadTabWorkbook(kind)}catch(error){toast(error.message)}};importButton.onclick=()=>file.click();file.onchange=async()=>{const selected=file.files[0];file.value='';if(!selected)return;try{await importTabWorkbook(selected,kind)}catch(error){toast(error.message)}};save.onclick=async()=>{try{await saveCurrent(activeView==='processes'?'LOB':activeView==='jigs'?'EQUIPMENT':'LAYOUT');toast(`Đã lưu dữ liệu ${cap} của ${model().name}`)}catch(error){toast(error.message)}}}
+function wireTabExcel(kind){const cap=kind[0].toUpperCase()+kind.slice(1),template=$(kind+'XlsxTemplateBtn'),importButton=$(kind+'XlsxImportBtn'),file=$(kind+'XlsxFile'),save=$(kind+'SaveBtn');template.onclick=async()=>{try{await downloadTabWorkbook(kind)}catch(error){toast(error.message)}};importButton.onclick=()=>file.click();file.onchange=async()=>{const selected=file.files[0];file.value='';if(!selected)return;try{await importTabWorkbook(selected,kind)}catch(error){toast(error.message)}};save.onclick=async()=>{
+ if(save.disabled)return;
+ save.disabled=true;
+ try{
+  const saved=await saveCurrent(activeView==='processes'?'LOB':activeView==='jigs'?'EQUIPMENT':'LAYOUT');
+  if(!saved)return;
+  const notice=`Đã lưu dữ liệu ${cap} của ${model().name}`;
+  toast(kind==='jig'&&globalThis.ISTEquipmentField?.saveNotice?ISTEquipmentField.saveNotice(saved,notice):notice);
+ }catch(error){toast(error.userMessage||error.message)}
+ finally{save.disabled=false}
+}}
 function initStudio(){
   $('layoutZoom').onchange=applyLayoutZoom;$('printJigsBtn').onclick=()=>{switchView('jigs');printCurrentView()};
   $('lobEditLockBtn').onclick=()=>{if(!canEdit())return;lobEditMode=!lobEditMode;renderProcessTable();renderStudio();toast(lobEditMode?'Đã mở khóa chỉnh sửa LOB':'Đã khóa chỉnh sửa LOB')};$('printExcelVersionBtn').onclick=()=>{$('printChoiceDialog').close();printCurrentView('excel')};$('printConvertedVersionBtn').onclick=()=>{$('printChoiceDialog').close();printCurrentView('interactive')};$('cancelPrintChoiceBtn').onclick=()=>$('printChoiceDialog').close();

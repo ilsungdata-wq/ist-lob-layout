@@ -1,5 +1,6 @@
 import{layoutService}from'./services/layout-service.js?v=20261016-authoritative-name-v1';
-import{isSupabaseConfigured,rpc}from'./services/supabase/client.js?v=20261016-cache-v2';
+import{equipmentBaseline,equipmentChanges,watchEquipment}from'./services/equipment-sync.js';
+import{isSupabaseConfigured,rpc,supabaseRequest}from'./services/supabase/client.js?v=20261016-cache-v2';
 import{RevisionConflictError}from'./services/supabase/versions.js';
 
 const host=globalThis.ISTAppHost;
@@ -39,13 +40,14 @@ async function ensureLoaded(document,{fresh=false}={}){
  if(!remote||!fresh&&!remote.lazy)return document;
  const version=remote.public
   ?await layoutService.getPublicVersion(remote.versionId)
-  :await layoutService.getVersion(remote.versionId);
+  :remote.canEdit?await layoutService.getVersion(remote.versionId)
+  :(await supabaseRequest('/rest/v1/layout_versions?select=id,version_number,status,updated_at,revision,published_revision,published_snapshot&status=eq.PUBLISHED&id=eq.'+encodeURIComponent(remote.versionId)+'&limit=1')).data?.[0];
  if(!version)throw new Error('Không tìm thấy phiên bản Layout trên Supabase.');
- const source=remote.public||(!remote.canEdit&&version.status==='PUBLISHED')
-  ?(version.published_snapshot||version.layout_data||{})
-  :(version.layout_data||{});
+ if(!remote.public&&!remote.canEdit&&(version.status!=='PUBLISHED'||!version.published_snapshot))throw Error('Bản công bố không còn khả dụng.');
+ const source=remote.public||remote.canEdit?(version.layout_data||{}):version.published_snapshot;
  const loaded=clone(source);
  Object.assign(document,loaded,{name:document.name,modelCode:document.modelCode,description:document.description,version:version.version_number,processes:Array.isArray(loaded.processes)?loaded.processes:[],layoutObjects:Array.isArray(loaded.layoutObjects)?loaded.layoutObjects:[],published:remote.public||version.status==='PUBLISHED',_remote:{...remote,revision:version.revision,status:remote.public?'PUBLISHED':version.status,updatedAt:version.updated_at,publishedRevision:version.published_revision,lazy:false}});
+ if(remote.canEdit)document._remote.equipmentBaseline=equipmentBaseline(document);
  return document;
 }
 async function loadWorkspace(preferredVersionId=null){
@@ -94,14 +96,34 @@ async function restore(){
  try{const user=restored.user||await layoutService.auth.user(),profile=await layoutService.profile(user.id);host.setSession(profileSession(profile,user));await loadWorkspace();return true}catch(error){await layoutService.auth.signOut();throw error}
 }
 const capabilityList=()=>globalThis.ISTCapabilities?.mappings?.ADMIN||[];
-async function saveCurrent(document,module='LAYOUT'){
+async function saveCurrent(document,module='LAYOUT',equipment=null){
  const remote=document._remote;if(!remote?.versionId)throw new Error('Hãy tạo Model và Version trên Supabase trước khi lưu.');
  if(remote.status==='ARCHIVED'||remote.deletedAt)throw new Error('Phiên bản đã lưu trữ hoặc xóa không thể chỉnh sửa.');
  try{
-  const payload=compactLayoutAssets(clone(document));delete payload._remote;
-  const saved=await layoutService.saveRevision({versionId:remote.versionId,expectedRevision:remote.revision,layoutData:payload,module,changeNote:document.note||null});
-  document._remote={...remote,revision:saved.revision,status:saved.status,updatedAt:saved.updated_at};return saved;
- }catch(error){if(error instanceof RevisionConflictError)throw Object.assign(error,{userMessage:'Layout đã được người khác cập nhật. Hãy tải lại phiên bản mới nhất trước khi lưu.'});throw error}
+  let saved;
+  if(equipment){
+   const changes=equipmentChanges(document,equipment.renameId);
+   if(!changes.length){
+    document._remote={...remote,equipmentSync:'unchanged'};
+    return document._remote;
+   }
+   saved=await rpc('save_equipment_revision',{p_version_id:remote.versionId,p_expected_revision:remote.revision,p_changes:changes});
+   if(!saved||saved.revision!==remote.revision+1)throw Error('Chưa xác minh được lần lưu công đoạn.');
+   publicWorkspaceCache=null;
+  }else{
+   const payload=compactLayoutAssets(clone(document));delete payload._remote;
+   saved=await layoutService.saveRevision({versionId:remote.versionId,expectedRevision:remote.revision,layoutData:payload,module,changeNote:document.note||null});
+  }
+  document._remote={...remote,revision:saved.revision,status:saved.status,updatedAt:saved.updated_at,
+   publishedRevision:saved.published_revision??remote.publishedRevision,equipmentSync:saved.equipment_sync||null,
+   equipmentBaseline:equipmentBaseline(document)};
+  return saved;
+ }catch(error){
+  if(error.code==='40001'||/revision_conflict/i.test(error.message))error=new RevisionConflictError(error.details);
+  if(error.code==='42501')error.userMessage='Quyền chỉnh sửa đã thay đổi. Hãy kiểm tra lại quyền công đoạn và Jig.';
+  if(/invalid_jig_identity|conflicting_jig_identity|unknown_or_duplicate_station|invalid_station_changes/.test(error.message))
+   error.userMessage='Không xác định được đúng công đoạn hoặc Jig. Hãy tải lại phiên bản và kiểm tra mã dòng.';
+  if(error instanceof RevisionConflictError)throw Object.assign(error,{userMessage:'Layout đã được người khác cập nhật. Hãy tải lại phiên bản mới nhất trước khi lưu.'});throw error}
 }
 async function createModel({modelCode,modelName,description,copyDocument}){
  const row=await layoutService.createModel({modelCode,modelName,description}),version=await layoutService.createVersion({modelId:row.id,sourceVersionId:null,versionNumber:'Ver 0.1',changeNote:'Phiên bản khởi tạo từ ứng dụng'});
@@ -154,7 +176,7 @@ async function publish(document){
  // exact id without replacing the editor workspace or resetting its viewport.
  const canvas=typeof fabricLayoutCanvas==='undefined'?null:fabricLayoutCanvas,viewport=canvas?.viewportTransform?.slice(),size=canvas?{width:canvas.width,height:canvas.height}:null;
  await saveCurrent(document,'LAYOUT');const published=await layoutService.publishVersion(id);
- publicWorkspaceCache=null;document.published=true;document._remote={...document._remote,status:'PUBLISHED',publishedRevision:published?.published_revision??document._remote.revision};
+ publicWorkspaceCache=null;document.published=true;document._remote={...document._remote,status:'PUBLISHED',equipmentSync:null,publishedRevision:published?.published_revision??document._remote.revision};
  host.refreshCurrent?.();
  requestAnimationFrame(()=>{const currentCanvas=typeof fabricLayoutCanvas==='undefined'?null:fabricLayoutCanvas;if(!viewport||!currentCanvas)return;if(size)currentCanvas.setDimensions(size);currentCanvas.setViewportTransform(viewport);currentCanvas.calcOffset();currentCanvas.requestRenderAll()});
  return published;
@@ -183,3 +205,32 @@ const bridge={configured,login,restore,logout,loadWorkspace,loadPublicWorkspace,
 host.register(bridge);
 host.wireAuthentication(bridge);
 restore().then(async active=>{if(configured&&!active){host.setSession({role:'viewer',email:'',authenticated:false});try{await loadPublicWorkspace()}catch(error){host.replaceModels({'public:error':{name:'Không tải được dữ liệu Published',version:'—',processes:[],layoutObjects:[],_remote:{status:'ERROR',permission:null}}},'public:error');host.authError(error.message)}}}).catch(error=>host.authError(error.message));
+
+
+// Use existing read policies for editors and the published endpoint for guests.
+if(configured&&host.canRefreshEquipment){
+ const check=watchEquipment({
+  current:host.current,ready:host.canRefreshEquipment,
+  async readStamp(remote){
+   if(!remote.public){
+    const session=await layoutService.auth.restore();
+    if(!session||session.user?.id!==host.session().profileId)return;
+   }
+   const result=remote.public
+    ?await supabaseRequest('/rest/v1/rpc/get_published_layout?select=id,revision,updated_at',
+       {method:'POST',auth:false,body:{p_version_id:remote.versionId}})
+    :await supabaseRequest('/rest/v1/layout_versions?select=id,revision,updated_at&id=eq.'+encodeURIComponent(remote.versionId)+'&limit=1');
+   return result.data?.[0];
+  },
+  async readVersion(doc){
+   const {name,modelCode,description,_remote}=doc;
+   return ensureLoaded({name,modelCode,description,_remote:{..._remote,equipmentSync:null}},{fresh:true});
+  },
+  apply(doc,refreshed){publicWorkspaceCache=null;host.applyEquipmentRefresh(doc,refreshed)}
+ });
+ const refresh=()=>check().catch(()=>{ /* Keep the last good view and retry on the next check. */ });
+ setInterval(refresh,15000);
+ document.addEventListener('visibilitychange',refresh);
+ window.addEventListener('online',refresh);
+ window.addEventListener('focus',refresh);
+}
