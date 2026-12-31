@@ -621,6 +621,19 @@
 #eqStationDetailContent{overflow:auto;overscroll-behavior:contain}
 .eq-quick-dialog{width:min(790px,94vw)}
 .eq-quick-dialog:has(.eq-setup-details[open]){width:min(1080px,94vw)}
+#eqQuickForm{padding:0;margin:0}
+#eqQuickForm .eq-lob-label{display:block;font-size:12px;color:#284e77;font-weight:700;margin:0 0 5px}
+#eqStationName{
+  width:100%;min-width:0;height:42px;margin:0;padding:8px 11px;
+  color:#113452!important;font-weight:650!important;font-size:16px!important;
+  border:1px solid #adc4dd;border-radius:8px;background:#fff
+}
+#eqStationName:focus{border-color:#1d5fa7;box-shadow:0 0 0 3px #2571c11f;outline:0}
+.eq-station-head.eq-with-name{align-items:flex-start;flex-wrap:nowrap}
+.eq-with-name .eq-number{margin-top:18px}
+.eq-lob-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
+.eq-lob-meta p{margin:0}
+.eq-with-name .eq-lob-meta .eq-status{margin:0;white-space:normal}
 .eq-quick-form{padding:16px 18px}
 .eq-quick-form .eq-name-head,.eq-quick-form .eq-name-row{
   display:grid;
@@ -642,10 +655,10 @@
 .eq-quick-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}
 .eq-quick-actions .btn{border:1px solid #bbd4ef!important;background:#eff6ff;color:#184e8c!important;border-radius:8px;font-size:13px;font-weight:700!important;padding:8px 12px}
 .eq-quick-actions .btn:hover{background:#deedff}
-.eq-quick-form p{font-size:13px;color:#734a11;margin:12px 0 0}
-.eq-quick-form p:empty{display:none}
-.eq-quick-form #eqQuickMessage{color:#963d21;overflow-wrap:anywhere}
-.eq-quick-form #eqQuickMessage[data-success]{color:#09644b}
+#eqQuickForm>p{font-size:13px;color:#734a11;margin:0;padding:10px 18px}
+#eqQuickForm>p:empty{display:none}
+#eqQuickForm #eqQuickMessage{color:#963d21;overflow-wrap:anywhere}
+#eqQuickForm #eqQuickMessage[data-success]{color:#09644b}
 .eq-setup-details summary{background:#f7fafe;padding:13px 18px;border-top:1px solid #dce6f1;font-size:13px;font-weight:650;cursor:pointer;color:#315273}
 .eq-quick-dialog .eq-station-actions{padding:7px 18px}
 .eq-detail-navigation #eqDetailPosition{margin-right:auto;font-variant-numeric:tabular-nums;white-space:nowrap}

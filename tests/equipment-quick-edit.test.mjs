@@ -87,3 +87,62 @@ test('an expired dialog, blank name, changed station order or missing edit right
   assert.equal(calls.length,0);
  }
 });
+test('the same popup offers LOB and Jig fields independently and escapes the station name',()=>{
+ const {eq,rows,first}=setup();
+ first.name='Clean "A" <B>';
+ const station=eq.stationMarkup(rows[0],{rename:true});
+ assert.match(station,/for="eqStationName">Tên công đoạn LOB/);
+ assert.match(station,/value="Clean &quot;A&quot; &lt;B&gt;"/);
+ assert.doesNotMatch(station,/data-eq-name|data-eq-add|data-eq-edit/);
+ assert.doesNotMatch(eq.stationMarkup(rows[0],{editable:true}),/id="eqStationName"/);
+ assert.match(eq.compactTableMarkup(rows,false,true),/Sửa công đoạn 12 CLEANING/);
+ const combined=eq.stationMarkup(rows[0],{editable:true,rename:true});
+ assert.match(combined,/id="eqStationName"/);assert.match(combined,/data-eq-name/);
+ assert.equal((combined.match(/<form /g)||[]).length,1);
+});
+test('LOB-only users can rename a single repeated station without changing its jigs or requiring a jig',async()=>{
+ const {h,current,first,second,calls,draft,eq}=setup(['equipment.view','lob.edit']);
+ const original=structuredClone(second);
+ first.jigNotApplicable=true;
+ await h.saveNames(draft(0),null,'  CLEANING đầu chuyền  ');
+ assert.equal(h.editing,false);assert.equal(first.name,'CLEANING đầu chuyền');
+ assert.equal(first.jigNotApplicable,true);assert.deepEqual(first.jigs,[]);
+ assert.deepEqual(second,original);assert.equal(calls[0].module,'LOB');
+ assert.equal(calls[0].doc.processes[0].name,first.name);
+ assert.equal(calls[0].doc.manualProcessOrder,true);assert.equal(current.manualProcessOrder,true);
+ await h.saveNames(draft(1),null,'IQC');
+ assert.deepEqual(second,{...original,name:'IQC'});assert.equal(calls.length,2);
+ assert.deepEqual(current.processes.map(s=>s.stt),[1,2,12]);
+ assert.deepEqual(Array.from(eq.stationsFor(current,'IQC'),r=>r.no),[12]);
+ assert.match(eq.printDocument(current,eq.stationsFor(current)),/12 · IQC/);
+});
+test('saving station and jigs together is atomic on conflict and takes a single revision on retry',async()=>{
+ const {h,current,first,second,calls,draft,snapshots}=setup(['lob.edit','jig.edit','equipment.view']);
+ const pending=draft(1),original=structuredClone(current),save=h.persistenceBridge.saveCurrent;
+ const values=[{name:'Fixture'},{name:'Other'},{name:'Guide',eqType:'V3'}];
+ h.persistenceBridge.saveCurrent=async()=>{throw Error('revision_conflict')};
+ await assert.rejects(h.saveNames(pending,values,'CLEANING B'),/revision_conflict/);
+ assert.deepEqual(current,original);assert.equal(snapshots.length,0);
+ h.persistenceBridge.saveCurrent=save;
+ await h.saveNames(pending,values,'CLEANING B');
+ assert.deepEqual(first,original.processes[0]);assert.equal(second.name,'CLEANING B');
+ assert.deepEqual(structuredClone(second.jigs[0]),{...original.processes[2].jigs[0],name:'Fixture'});
+ assert.equal(second.jigs[2].name,'Guide');assert.equal(calls.length,1);
+ assert.equal(calls[0].module,'LOB');assert.equal(calls[0].doc.processes[2].name,second.name);
+ assert.equal(current._remote.revision,8);assert.equal(snapshots.length,1);
+});
+test('a blank or stale station name and insufficient rights prevent every part of an edit',async()=>{
+ for(const change of ['blank','stale','archived','jig-only','lob-only','time-only','revoked']){
+  const access=['equipment.view','jig.edit','lob.edit'];
+  const {h,current,first,calls,draft}=setup(access),pending=draft(0);
+  if(change==='stale')first.name='Changed elsewhere';
+  if(change==='archived')current._remote.status='ARCHIVED';
+  if(change==='jig-only')access.pop();
+  if(change==='lob-only')access.splice(1,1);
+  if(change==='time-only')access.splice(1,2,'tt.measure');
+  if(change==='revoked')h.can=()=>false;
+  const values=['lob-only','jig-only','blank'].includes(change)?[{name:'New',eqType:'V3'}]:null;
+  await assert.rejects(h.saveNames(pending,values,change==='blank'?'   ':'Renamed'));
+  assert.equal(calls.length,0);assert.deepEqual(first.jigs,[]);assert.notEqual(first.name,'Renamed');
+ }
+});
